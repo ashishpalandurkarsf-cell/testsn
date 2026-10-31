@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="oauth_entity">
+    <oauth_entity action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <access_token_lifespan>1800</access_token_lifespan>
+        <active>true</active>
+        <allow_snc_user_exchange>false</allow_snc_user_exchange>
+        <auth_aig_client>false</auth_aig_client>
+        <auth_cimd_client>false</auth_cimd_client>
+        <auth_code_lifespan>0</auth_code_lifespan>
+        <auth_url>https://api-sandbox-s1.xactlycorp.com/api/oauth2/authorize?consumer=Xactly_Corporation&amp;api=estimator</auth_url>
+        <bff_cookie_exchange_allowed>false</bff_cookie_exchange_allowed>
+        <bind_token_to_session>false</bind_token_to_session>
+        <certificate_url/>
+        <client_id>EnDszUlUXPpINIww7P0KqHLT4GKEbJr7</client_id>
+        <client_secret>﷞﷟﷒4577174a2b712210d67ffaabf291bfab﷬﷔1﷬﷭Eejz3mFIQiMYqcaP2-vyCg==qADOHaSvyVsHX_8kek4oNUn-is_Dezo71GzQmqBpvKjlq2_MvBmGeWyEIRg7oiTd﷮﷯</client_secret>
+        <client_type/>
+        <client_uuid>689f2acc2b189710d67ffaabf291bf5a</client_uuid>
+        <code_challenge_method>S256</code_challenge_method>
+        <comments/>
+        <default_grant_type>authorization_code</default_grant_type>
+        <extend_refresh_token_expiry>false</extend_refresh_token_expiry>
+        <id_token_lifespan>0</id_token_lifespan>
+        <inbound_grant_type>not_applicable</inbound_grant_type>
+        <jwt_provider/>
+        <login_url/>
+        <logo_url/>
+        <message_signature_lifespan>0</message_signature_lifespan>
+        <mobile_client>false</mobile_client>
+        <name>XactlyIntegration</name>
+        <oauth_api_script/>
+        <only_rest_processor>false</only_rest_processor>
+        <protocol_name/>
+        <public_client>false</public_client>
+        <redirect_url>https://ven08068.service-now.com/api/x_xarp_xactly_es_0/xactly_oauth/callback</redirect_url>
+        <refresh_token_lifespan>8640000</refresh_token_lifespan>
+        <refresh_token_url/>
+        <restricted_binding>false</restricted_binding>
+        <revoke_token_url/>
+        <salt>0</salt>
+        <scope_restriction_status>unrestricted</scope_restriction_status>
+        <send_client_credentials_as>request_body_parameter</send_client_credentials_as>
+        <skip_authorize>false</skip_authorize>
+        <sub_claim>sys_id</sub_claim>
+        <sys_class_name>oauth_entity</sys_class_name>
+        <sys_created_by>ashish.pal</sys_created_by>
+        <sys_created_on>2026-10-28 08:38:01</sys_created_on>
+        <sys_id>a89f2acc2b189710d67ffaabf291bf5a</sys_id>
+        <sys_mod_count>4</sys_mod_count>
+        <sys_name>XactlyIntegration</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>oauth_entity_a89f2acc2b189710d67ffaabf291bf5a</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-10-30 11:48:28</sys_updated_on>
+        <token_exchange_allowed>false</token_exchange_allowed>
+        <token_format>opaque</token_format>
+        <token_url>https://api-sandbox-s1.xactlycorp.com/api/oauth2/token</token_url>
+        <type>oauth_provider</type>
+        <use_mutual_auth>false</use_mutual_auth>
+        <use_pkce>false</use_pkce>
+        <user/>
+    </oauth_entity>
+</record_update>

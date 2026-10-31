@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_security_acl_role">
+    <sys_security_acl_role action="INSERT_OR_UPDATE">
+        <sys_class_name>sys_security_acl_role</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-09-09 05:42:07</sys_created_on>
+        <sys_id>88d7cef63bbfa210418ea80c95e45a5f</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>CustomOauthXactly.snc_internal</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_security_acl display_value="CustomOauthXactly">e69cb2163b16ee10418ea80c95e45aaf</sys_security_acl>
+        <sys_update_name>sys_security_acl_role_88d7cef63bbfa210418ea80c95e45a5f</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-09-09 05:42:07</sys_updated_on>
+        <sys_user_role display_value="snc_internal" name="snc_internal">7fcaa702933002009c8579b4f47ffbde</sys_user_role>
+    </sys_security_acl_role>
+</record_update>

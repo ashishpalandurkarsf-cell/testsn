@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_uib_toolbox_component">
+    <sys_uib_toolbox_component action="INSERT_OR_UPDATE">
+        <component_config>{}</component_config>
+        <config_layout/>
+        <description>Customer-friendly preview of estimated commission, bonus, and incentive attainment</description>
+        <external_configuration_sources>[]</external_configuration_sources>
+        <group/>
+        <group_category/>
+        <group_icon/>
+        <icon/>
+        <image_icon display_value="sn_tile_icon/xarp-incent-estimator-ux.svg">f981eafed54c96040e026bb154259983</image_icon>
+        <internal_component>false</internal_component>
+        <label>Incentive Earnings Estimator</label>
+        <macroponent display_value="Incentive Earnings Estimator">fc1ccc5c047d41efb559dff74d41b332</macroponent>
+        <order>0</order>
+        <required_translations/>
+        <scripted_config_policy/>
+        <sys_class_name>sys_uib_toolbox_component</sys_class_name>
+        <sys_created_by>ashish.pal</sys_created_by>
+        <sys_created_on>2026-06-01 11:00:44</sys_created_on>
+        <sys_id>453557a01236b8f7d19e7094a36c7342</sys_id>
+        <sys_mod_count>61</sys_mod_count>
+        <sys_name>Incentive Earnings Estimator</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_uib_toolbox_component_453557a01236b8f7d19e7094a36c7342</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-06-09 11:32:52</sys_updated_on>
+    </sys_uib_toolbox_component>
+    <sys_translated_text action="delete_multiple" query="documentkey=453557a01236b8f7d19e7094a36c7342"/>
+</record_update>

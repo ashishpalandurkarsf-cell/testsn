@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_rest_message">
+    <sys_rest_message action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <authentication_type>no_authentication</authentication_type>
+        <basic_auth_password/>
+        <basic_auth_profile/>
+        <basic_auth_user/>
+        <description/>
+        <name>Xactly Estimator</name>
+        <oauth2_profile display_value="XactlyIntegration default_profile">9d427ec02b589710d67ffaabf291bf82</oauth2_profile>
+        <protocol_name/>
+        <rest_endpoint>https://api-qainty.talarianweb.com/api/estimator/v1/estimation</rest_endpoint>
+        <sys_class_name>sys_rest_message</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-07-21 09:08:48</sys_created_on>
+        <sys_id>f37719b22b3ea650d67ffaabf291bf1f</sys_id>
+        <sys_mod_count>5</sys_mod_count>
+        <sys_name>Xactly Estimator</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_rest_message_f37719b22b3ea650d67ffaabf291bf1f</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-10-28 10:05:49</sys_updated_on>
+        <use_basic_auth>false</use_basic_auth>
+        <use_mutual_auth>false</use_mutual_auth>
+    </sys_rest_message>
+</record_update>

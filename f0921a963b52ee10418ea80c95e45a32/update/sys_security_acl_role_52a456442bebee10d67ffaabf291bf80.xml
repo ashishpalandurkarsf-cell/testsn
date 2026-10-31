@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_security_acl_role">
+    <sys_security_acl_role action="INSERT_OR_UPDATE">
+        <sys_class_name>sys_security_acl_role</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-08-19 07:20:04</sys_created_on>
+        <sys_id>52a456442bebee10d67ffaabf291bf80</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>.x_xarp_xactly_es_0.xactly estimator user</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_security_acl display_value="Xactly Estimator Proxy Estimation">b0a41e442bebee10d67ffaabf291bfca</sys_security_acl>
+        <sys_update_name>sys_security_acl_role_52a456442bebee10d67ffaabf291bf80</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-08-19 07:20:04</sys_updated_on>
+        <sys_user_role display_value="x_xarp_xactly_es_0.xactly estimator user" name="x_xarp_xactly_es_0.xactly estimator user">b8921a963b52ee10418ea80c95e45a5a</sys_user_role>
+    </sys_security_acl_role>
+</record_update>

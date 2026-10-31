@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json,application/xml,text/xml</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>b0a41e442bebee10d67ffaabf291bfca</enforce_acl>
+        <http_method>POST</http_method>
+        <name>Estimation</name>
+        <operation_script><![CDATA[(function process( /*HttpRequest*/ request, /*HttpResponse*/ response) {
+
+    // --- Retrieve table and sysId from the UI component's payload ---
+    var requestBody = request.body.data;
+    var snTable = requestBody.table; // Get table from UI payload
+    var snSysId = requestBody.sysId; // Get sysId from UI payload
+
+
+    if (!snTable || !snSysId) {
+        response.setStatus(400);
+        response.setBody({
+            error: 'Bad Request: Missing table or sys_id in the request from UI component.'
+        });
+        return;
+    }
+
+    // 1. Get user's email from the 'assigned_to' field of the target record
+    var targetRecordGr = new GlideRecordSecure(snTable);
+    if (!targetRecordGr.get(snSysId)) {
+        response.setStatus(404);
+        response.setBody({
+            error: 'Record not found in table ' + snTable + ' with sys_id ' + snSysId
+        });
+        return;
+    }
+
+    var userEmail = '';
+    var assignedToSysId = targetRecordGr.getValue('assigned_to');
+    if (assignedToSysId) {
+        var assignedToUserGr = new GlideRecordSecure('sys_user');
+        if (assignedToUserGr.get(assignedToSysId)) {
+            userEmail = assignedToUserGr.getValue('email');
+            
+        } else {
+            gs.error("Xactly Proxy (Warning): Assigned user with sys_id " + assignedToSysId + " not found.");
+        }
+    } else {
+        gs.error("Xactly Proxy (Warning): No assigned user found on record " + snSysId + " in table " + snTable);
+    }
+
+    if (!userEmail) {
+        response.setStatus(400);
+        response.setBody({
+            error: 'Could not determine user email from assigned_to field.'
+        });
+        return;
+    }
+
+    // 2. Query the field mapping table without any conditions
+    var fieldMappingGr = new GlideRecordSecure('x_xarp_xactly_es_0_xactly_estimator_mapping');
+    fieldMappingGr.query();
+
+    var fieldsToQuery = []; // To store ServiceNow field names
+    var mapping = {}; // To map ServiceNow field names to Xactly field names
+    var hasMapping = false;
+
+    while (fieldMappingGr.next()) {
+        hasMapping = true;
+        var snField = fieldMappingGr.getValue('field_name');
+        var xactlyField = fieldMappingGr.getValue('xactly_field_name');
+        if (snField && xactlyField) {
+            fieldsToQuery.push(snField);
+            mapping[snField] = xactlyField;
+        }
+    }
+
+    var xactlyPayload = {};
+    if (!hasMapping) {
+        // 3. If no mapping record exists, use hardcoded fields and query specific table
+        
+        var optyGr = new GlideRecordSecure('sn_opty_mgmt_core_opportunity');
+        if (optyGr.get(snSysId)) {
+            xactlyPayload.amount = optyGr.getValue('amount');
+
+            // Per user request, get the currency code from the referenced currency record
+            var currencySysId = optyGr.getValue('currency');
+            if (currencySysId) {
+                var currencyGr = new GlideRecordSecure('fx_currency');
+                if (currencyGr.get(currencySysId)) {
+                    xactlyPayload.amountUnitType = currencyGr.getValue('code');
+                   
+                } else {
+                   // gs.warn("Xactly Proxy (Warning): Currency record with sys_id " + currencySysId + " not found.");
+                    xactlyPayload.amountUnitType = '';
+                }
+            } else {
+               // gs.warn("Xactly Proxy (Warning): No currency reference found on opportunity record.");
+                xactlyPayload.amountUnitType = '';
+            }
+
+            var actualClosedDate = optyGr.getValue('estimated_closed_date');
+            if (actualClosedDate) {
+                // Format as YYYY-MM-DD HH:mm:ss as per Xactly's expected format
+                xactlyPayload.incentiveDate = actualClosedDate;
+            } else {
+                gs.warn("Xactly Proxy (Warning): 'estimated_closed_date' is empty.");
+                xactlyPayload.incentiveDate = '';
+            }
+            
+        } else {
+            response.setStatus(404);
+            response.setBody({
+                error: 'Default record not found in table sn_opty_mgmt_core_opportunity with sys_id ' + snSysId
+            });
+            return;
+        }
+
+    } else {
+        // Use the found mapping to build the payload
+
+        for (var i = 0; i < fieldsToQuery.length; i++) {
+            var snFieldName = fieldsToQuery[i];
+            var xactlyFieldName = mapping[snFieldName];
+            var fieldValue = '';
+
+            // Get field value from the target record
+            var fieldElement = targetRecordGr.getElement(snFieldName);
+            if (fieldElement && fieldElement.type === 'glide_date_time') {
+                var gdt = targetRecordGr.getGlideDateTime(snFieldName);
+                if (gdt) {
+                    fieldValue = gdt.getInternalFormattedValue();
+                }
+            } else if (fieldElement && fieldElement.type === 'glide_date') {
+                var gd = targetRecordGr.getGlideDate(snFieldName);
+                if (gd) {
+                    fieldValue = gd.getInternalFormattedValue() + ' 00:00:00';
+                }
+            } else {
+                fieldValue = targetRecordGr.getValue(snFieldName);
+            }
+
+            xactlyPayload[xactlyFieldName] = fieldValue;
+          
+        }
+    }
+
+    // Add the user email to the payload, regardless of mapping status
+    xactlyPayload.userEmail = userEmail;
+
+    var finalPayloadForXactly = [xactlyPayload];
+  
+
+    // --- Call the external Xactly API ---
+    try {
+        // 4. Query and decrypt the access token and other OAuth fields
+        var oAuthGr = new GlideRecordSecure('x_xarp_xactly_es_0_xactly_oauth');
+        oAuthGr.addQuery('name', 'XactlyIntegration');
+        oAuthGr.query();
+
+        var accessToken = '';
+        var storedRefreshToken = '';
+        var clientSecret = '';
+        var clientId = '';
+        var apiUrl = '';
+
+        if (oAuthGr.next()) {
+            accessToken = oAuthGr.access_token.getDecryptedValue();
+            storedRefreshToken = oAuthGr.refresh_token.getDecryptedValue();
+            //clientSecret = oAuthGr.client_secret.getDecryptedValue();
+            //clientId = oAuthGr.client_id;
+            apiUrl = oAuthGr.api_url;
+            
+        } else {
+            response.setStatus(500);
+            response.setBody({
+                error: 'Xactly OAuth record "XactlyIntegration" not found.'
+            });
+            return;
+        }
+
+		var grApp = new GlideRecordSecure('oauth_entity');
+        grApp.addQuery('name', 'XactlyIntegration');
+        grApp.query();
+		if (grApp.next()) {
+			clientSecret = grApp.client_secret.getDecryptedValue();
+            clientId = grApp.client_id.toString();
+			}
+			
+		else {
+            gs.error('Xactly:FATAL: Application Registry record not found for dynamic credential retrieval: ' + name, logSource);
+            return null;
+        }
+
+        // Helper function to call the main API
+        function callXactlyApi(token) {
+            var rest = new sn_ws.RESTMessageV2('Xactly Estimator', 'Estimate');
+            rest.setRequestHeader('Authorization', 'Bearer ' + token);
+			rest.setRequestHeader('Content-Type', 'application/json');
+            rest.setRequestBody(JSON.stringify(finalPayloadForXactly));
+            return rest.execute();
+        }
+
+        
+		function refreshToken(refreshToken, clientId, clientSecret, apiUrl, token) {
+			var refreshEndpoint = apiUrl + '/api/oauth2/refresh';
+			var api = 'estimator';
+			var refreshRest = new sn_ws.RESTMessageV2();
+			refreshRest.setEndpoint(refreshEndpoint);
+			refreshRest.setHttpMethod('POST');
+			refreshRest.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+			rest.setRequestHeader('Authorization', 'Bearer ' + token);
+			// Create the form body instead of query parameters
+			var requestBody = {
+				refresh_token: refreshToken,
+				client_id: clientId,
+				client_secret: clientSecret,
+				api: api
+			};
+			// Encode the parameters into key=value&key2=value2 format
+			var formBody = [];
+			for (var key in requestBody) {
+				formBody.push(encodeURIComponent(key) + '=' + encodeURIComponent(requestBody[key]));
+			}
+			formBody = formBody.join('&');
+			// Attach form body to the request
+			refreshRest.setRequestBody(formBody);
+			// Execute the call
+			var refreshResponse = refreshRest.execute();
+			var refreshBody = refreshResponse.getBody();
+			var refreshStatus = refreshResponse.getStatusCode();
+			// Parse and return tokens if successful
+			if (refreshStatus == 200) {
+				try {
+					var refreshResult = JSON.parse(refreshBody);
+					return refreshResult;
+				} catch (e) {
+					gs.error("Xactly Proxy (Debug): Failed to parse refresh token response - " + e.message);
+					return null;
+				}
+			} else {
+				gs.error("Xactly Proxy (Debug): Failed to refresh token. Status: " + refreshStatus);
+				return null;
+			}
+		}
+
+        var responseSN = callXactlyApi(accessToken);
+        var httpStatus = responseSN.getStatusCode();
+        var responseBody = responseSN.getBody();
+
+        // Check for 401 Unauthorized and attempt token refresh
+        if (httpStatus == 401) {
+            gs.warn("Xactly Proxy: Received 401 Unauthorized. Attempting to refresh token.");
+
+            var newTokens = refreshToken(storedRefreshToken, clientId, clientSecret, apiUrl,accessToken);
+            
+            if (newTokens && newTokens.access_token && newTokens.refresh_token) {
+               
+
+                // Update the OAuth record with the new tokens
+                oAuthGr.access_token.setDisplayValue(newTokens.access_token);
+                oAuthGr.refresh_token.setDisplayValue(newTokens.refresh_token); 
+                oAuthGr.update();
+                
+                // Retry the original API call with the new access token
+                accessToken = newTokens.access_token;
+                responseSN = callXactlyApi(accessToken);
+                httpStatus = responseSN.getStatusCode();
+                responseBody = responseSN.getBody();
+
+                
+            } else {
+                gs.error("Xactly Proxy: Failed to refresh token. Sending 401 back to UI.");
+                response.setStatus(401);
+                response.setBody({
+                    error: 'Authentication failed. Could not refresh token.'
+                    
+                });
+                return;
+            }
+        }
+        
+        // This is the single, consolidated logic to handle the final response regardless of whether
+        // it was the initial call or the retried call.
+
+        if (httpStatus == 200) {
+            try {
+                var estimationResult = JSON.parse(responseBody);
+            
+
+                response.setStatus(200);
+                response.setBody(estimationResult);
+
+            } catch (jsonEx) {
+                gs.error("Xactly Proxy: Failed to parse Xactly API response JSON: " + jsonEx.getMessage() + "\nRaw Body: " + responseBody);
+                response.setStatus(500);
+                response.setBody({
+                    error: 'Failed to parse Xactly API response.'
+                    
+                });
+            }
+        } else {
+            var apiError = responseBody;
+            gs.error("Xactly Proxy: Xactly API returned error status " + httpStatus + ": " + apiError);
+            response.setStatus(httpStatus);
+            response.setBody({
+                error: 'External API error (' + httpStatus + '): ' + apiError
+            });
+        }
+
+    } catch (ex) {
+        var message = ex.getMessage();
+        gs.error("Xactly Proxy: Error calling Xactly Estimator: " + message);
+        response.setStatus(500);
+        response.setBody({
+            error: 'Internal server error during estimation: ' + message
+        });
+    }
+
+})(request, response);
+
+]]></operation_script>
+        <operation_uri>/api/x_xarp_xactly_es_0/xactly_estimator_proxy/estimation</operation_uri>
+        <produces>application/json,application/xml,text/xml</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/estimation</relative_path>
+        <request_example/>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>false</requires_snc_internal_role>
+        <short_description/>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-07-21 07:29:51</sys_created_on>
+        <sys_id>14ed7c723b722690418ea80c95e45abb</sys_id>
+        <sys_mod_count>32</sys_mod_count>
+        <sys_name>Estimation</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ws_operation_14ed7c723b722690418ea80c95e45abb</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-10-28 07:53:51</sys_updated_on>
+        <web_service_definition display_value="Xactly Estimator Proxy">e19df4723b722690418ea80c95e45a20</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>
