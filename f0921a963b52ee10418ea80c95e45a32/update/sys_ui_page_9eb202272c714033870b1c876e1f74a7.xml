@@ -1,0 +1,795 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script><![CDATA[/**
+ * Client logic for the Xactly Estimator field-mapping UI Page.
+ * Talks to the scoped Scripted REST API:
+ *   GET  /api/x_xarp_xactly_es_0/xactly_mapping/load
+ *   POST /api/x_xarp_xactly_es_0/xactly_mapping/save
+ */
+var XEM = (function () {
+    'use strict'
+
+    var API_BASE = '/api/x_xarp_xactly_es_0/xactly_mapping'
+    var DEFAULT_OBJECT = 'sn_opty_mgmt_core_opportunity'
+    var DEFAULT_MAP = 'OppMap'
+    var NONE_LABEL = '-- none --'
+
+    var state = {
+        objectFields: [],
+        xactlyFields: [],
+        extraFields: [],
+        mappings: {},
+        objectFieldsAvailable: false,
+    }
+
+    function el(id) {
+        return document.getElementById(id)
+    }
+
+    /**
+     * TRAP #1 - RESULT ENVELOPE.
+     * A Scripted REST resource that writes with response.setBody(obj) arrives in the
+     * browser wrapped as { "result": { ... } }. Always read through this unwrapper:
+     * it prefers the envelope and falls back to a flat (non-enveloped) payload.
+     */
+    function unwrap(payload) {
+        if (payload && typeof payload === 'object' && payload.result) {
+            return payload.result
+        }
+        return payload
+    }
+
+    function setStatus(kind, message) {
+        var node = el('xem_status')
+        if (!node) {
+            return
+        }
+        if (!message) {
+            node.hidden = true
+            node.textContent = ''
+            return
+        }
+        node.className = 'xem-alert xem-alert--' + kind
+        node.textContent = message
+        node.hidden = false
+    }
+
+    function setObjectWarning(message) {
+        var node = el('xem_object_warning')
+        if (!node) {
+            return
+        }
+        if (!message) {
+            node.hidden = true
+            node.textContent = ''
+            return
+        }
+        node.textContent = message
+        node.hidden = false
+    }
+
+    function busy(isBusy) {
+        var ids = ['xem_load_btn', 'xem_save_btn', 'xem_add_btn']
+        for (var i = 0; i < ids.length; i++) {
+            var button = el(ids[i])
+            if (button) {
+                button.disabled = !!isBusy
+            }
+        }
+    }
+
+    function request(path, options) {
+        var settings = options || {}
+        var headers = { Accept: 'application/json' }
+        if (settings.body) {
+            headers['Content-Type'] = 'application/json'
+        }
+        if (window.g_ck) {
+            headers['X-UserToken'] = window.g_ck
+        }
+        return fetch(API_BASE + path, {
+            method: settings.method || 'GET',
+            headers: headers,
+            credentials: 'same-origin',
+            body: settings.body || null,
+        }).then(function (response) {
+            return response.text().then(function (text) {
+                var parsed = null
+                if (text) {
+                    try {
+                        parsed = JSON.parse(text)
+                    } catch (parseError) {
+                        parsed = null
+                    }
+                }
+                var data = unwrap(parsed)
+                if (!response.ok) {
+                    var detail = data && data.message ? data.message : 'HTTP ' + response.status
+                    throw new Error(detail)
+                }
+                if (!data) {
+                    throw new Error('The server returned an empty response.')
+                }
+                return data
+            })
+        })
+    }
+
+    function trim(value) {
+        return value === null || value === undefined ? '' : ('' + value).trim()
+    }
+
+    function allXactlyFields() {
+        var seen = {}
+        var combined = []
+        var sources = [state.xactlyFields, state.extraFields]
+        for (var s = 0; s < sources.length; s++) {
+            var list = sources[s] || []
+            for (var i = 0; i < list.length; i++) {
+                var name = trim(list[i])
+                if (name && !seen[name]) {
+                    seen[name] = true
+                    combined.push(name)
+                }
+            }
+        }
+        return combined
+    }
+
+    function buildSelect(xactlyField, selectedValue) {
+        var select = document.createElement('select')
+        select.setAttribute('data-xactly-field', xactlyField)
+        select.setAttribute('aria-label', 'ServiceNow field mapped to ' + xactlyField)
+
+        var noneOption = document.createElement('option')
+        noneOption.value = ''
+        noneOption.textContent = NONE_LABEL
+        select.appendChild(noneOption)
+
+        var found = false
+        for (var i = 0; i < state.objectFields.length; i++) {
+            var field = state.objectFields[i]
+            var option = document.createElement('option')
+            option.value = field.element
+            option.textContent =
+                field.label && field.label !== field.element
+                    ? field.element + ' (' + field.label + ')'
+                    : field.element
+            if (field.element === selectedValue) {
+                option.selected = true
+                found = true
+            }
+            select.appendChild(option)
+        }
+
+        // Keep an existing mapping selectable even when the dictionary read returned
+        // nothing (TRAP #3), so saving cannot silently delete a stored mapping.
+        if (selectedValue && !found) {
+            var preserved = document.createElement('option')
+            preserved.value = selectedValue
+            preserved.textContent = selectedValue + ' (stored mapping)'
+            preserved.selected = true
+            select.appendChild(preserved)
+        }
+
+        select.addEventListener('change', function () {
+            markRow(select)
+        })
+        return select
+    }
+
+    function markRow(select) {
+        var row = select.parentNode ? select.parentNode.parentNode : null
+        if (!row) {
+            return
+        }
+        var badge = row.querySelector('.xem-badge')
+        var mapped = !!select.value
+        if (mapped) {
+            row.className = 'xem-row--mapped'
+        } else {
+            row.className = ''
+        }
+        if (badge) {
+            badge.className = 'xem-badge xem-badge--' + (mapped ? 'mapped' : 'unmapped')
+            badge.textContent = mapped ? 'Mapped' : 'Not mapped'
+        }
+    }
+
+    function renderRows() {
+        var body = el('xem_rows')
+        if (!body) {
+            return
+        }
+        body.textContent = ''
+        var fields = allXactlyFields()
+        for (var i = 0; i < fields.length; i++) {
+            var xactlyField = fields[i]
+            var selected = state.mappings[xactlyField] || ''
+
+            var row = document.createElement('tr')
+            if (selected) {
+                row.className = 'xem-row--mapped'
+            }
+
+            var nameCell = document.createElement('td')
+            nameCell.className = 'xem-field-name'
+            nameCell.textContent = xactlyField
+            row.appendChild(nameCell)
+
+            var selectCell = document.createElement('td')
+            selectCell.appendChild(buildSelect(xactlyField, selected))
+            row.appendChild(selectCell)
+
+            var statusCell = document.createElement('td')
+            var badge = document.createElement('span')
+            badge.className = 'xem-badge xem-badge--' + (selected ? 'mapped' : 'unmapped')
+            badge.textContent = selected ? 'Mapped' : 'Not mapped'
+            statusCell.appendChild(badge)
+            row.appendChild(statusCell)
+
+            body.appendChild(row)
+        }
+    }
+
+    function renderMapNameOptions(names) {
+        var list = el('xem_map_name_options')
+        if (!list) {
+            return
+        }
+        list.textContent = ''
+        for (var i = 0; i < names.length; i++) {
+            var option = document.createElement('option')
+            option.value = names[i]
+            list.appendChild(option)
+        }
+    }
+
+    function collectRows() {
+        var rows = []
+        var selects = document.querySelectorAll('#xem_rows select[data-xactly-field]')
+        for (var i = 0; i < selects.length; i++) {
+            rows.push({
+                xactly_field_name: selects[i].getAttribute('data-xactly-field'),
+                field_name: selects[i].value || '',
+            })
+        }
+        return rows
+    }
+
+    function load() {
+        var mapName = trim(el('xem_map_name').value)
+        var objectName = trim(el('xem_object_name').value) || DEFAULT_OBJECT
+        el('xem_object_name').value = objectName
+
+        busy(true)
+        setStatus('info', 'Loading mappings...')
+        setObjectWarning('')
+
+        var query = '/load?map_name=' + encodeURIComponent(mapName) + '&object_name=' + encodeURIComponent(objectName)
+
+        return request(query, { method: 'GET' })
+            .then(function (data) {
+                state.objectFields = data.object_fields || []
+                state.xactlyFields = data.xactly_fields || []
+                state.objectFieldsAvailable = state.objectFields.length > 0
+                state.mappings = {}
+
+                var mappings = data.mappings || []
+                for (var i = 0; i < mappings.length; i++) {
+                    var mapping = mappings[i]
+                    state.mappings[mapping.xactly_field_name] = mapping.field_name || ''
+                    // A stored custom Xactly field must still get a row.
+                    if (state.xactlyFields.indexOf(mapping.xactly_field_name) === -1) {
+                        state.xactlyFields.push(mapping.xactly_field_name)
+                    }
+                }
+
+                renderMapNameOptions(data.map_names || [])
+                renderRows()
+
+                var mappedCount = (data.mappings || []).length
+                if (!state.objectFieldsAvailable) {
+                    // TRAP #3 - the first cross-scope dictionary read is refused while the
+                    // scope privilege is granted, so degrade with a friendly hint.
+                    setObjectWarning(
+                        'No fields returned yet for ' +
+                            objectName +
+                            '. This is expected on the very first load while access to the dictionary is granted. ' +
+                            'Reload the page or press "Load mappings" again to populate the field list. Stored mappings are preserved.',
+                    )
+                    setStatus('warning', 'Loaded with no object fields yet - reload the page to populate the dropdowns.')
+                } else {
+                    setStatus(
+                        'info',
+                        'Loaded ' +
+                            state.objectFields.length +
+                            ' fields from ' +
+                            objectName +
+                            ', ' +
+                            mappedCount +
+                            ' existing mapping(s) for map "' +
+                            (mapName || '(none)') +
+                            '".',
+                    )
+                }
+
+                var names = data.map_names || []
+                if (mapName && names.length && names.indexOf(mapName) === -1) {
+                    setStatus(
+                        'info',
+                        'Map "' +
+                            mapName +
+                            '" has no saved rows yet. Existing maps: ' +
+                            names.join(', ') +
+                            '. Saving will create it.',
+                    )
+                }
+            })
+            .catch(function (error) {
+                setStatus('critical', 'Could not load mappings: ' + error.message)
+            })
+            .then(function () {
+                busy(false)
+            })
+    }
+
+    function save() {
+        var mapName = trim(el('xem_map_name').value)
+        var objectName = trim(el('xem_object_name').value)
+        if (!mapName || !objectName) {
+            setStatus('critical', 'Map name and object name are both required before saving.')
+            return
+        }
+
+        var body = JSON.stringify({
+            map_name: mapName,
+            object_name: objectName,
+            rows: collectRows(),
+        })
+
+        busy(true)
+        setStatus('info', 'Saving mappings...')
+
+        return request('/save', { method: 'POST', body: body })
+            .then(function (data) {
+                if (!data.ok) {
+                    setStatus('critical', 'Save failed: ' + (data.message || 'unknown error'))
+                    return null
+                }
+                setStatus(
+                    'positive',
+                    'Saved map "' +
+                        mapName +
+                        '" on ' +
+                        objectName +
+                        ': ' +
+                        data.inserted +
+                        ' inserted, ' +
+                        data.updated +
+                        ' updated, ' +
+                        data.deleted +
+                        ' deleted, ' +
+                        data.unchanged +
+                        ' unchanged.',
+                )
+                return load()
+            })
+            .catch(function (error) {
+                setStatus('critical', 'Could not save mappings: ' + error.message)
+            })
+            .then(function () {
+                busy(false)
+            })
+    }
+
+    function addCustomField() {
+        var input = el('xem_custom_field')
+        var name = trim(input.value)
+        if (!name) {
+            setStatus('warning', 'Type a Xactly field name before adding a row.')
+            input.focus()
+            return
+        }
+        if (allXactlyFields().indexOf(name) !== -1) {
+            setStatus('warning', 'Xactly field "' + name + '" already has a row.')
+            input.value = ''
+            return
+        }
+        state.extraFields.push(name)
+        renderRows()
+        input.value = ''
+        setStatus('info', 'Added a row for Xactly field "' + name + '". Map it, then save.')
+    }
+
+    function init() {
+        if (!el('xem_root')) {
+            return
+        }
+        el('xem_map_name').value = DEFAULT_MAP
+        el('xem_object_name').value = DEFAULT_OBJECT
+
+        el('xem_load_btn').addEventListener('click', load)
+        el('xem_save_btn').addEventListener('click', save)
+        el('xem_add_btn').addEventListener('click', addCustomField)
+
+        el('xem_custom_field').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                addCustomField()
+            }
+        })
+        el('xem_map_name').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                load()
+            }
+        })
+        el('xem_object_name').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                load()
+            }
+        })
+
+        load()
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init)
+    } else {
+        init()
+    }
+
+    return { load: load, save: save, addCustomField: addCustomField, unwrap: unwrap }
+})()
+]]></client_script>
+        <description>Maps Xactly fields to columns of a ServiceNow object for a named map, backed by the Xactly Estimator Mapping API.</description>
+        <direct>false</direct>
+        <endpoint>x_xarp_xactly_es_0_field_mapping.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8"?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null">
+  <style>/* Horizon Design System tokens. Light and dark themes are handled by the token values. */
+.xem,
+.xem * {
+  box-sizing: border-box;
+}
+
+.xem {
+  font-family: var(--now-font-family, Lato, Arial, sans-serif);
+  line-height: var(--now-static-line-height, 1.25);
+  color: rgb(var(--now-color_text--primary, 16, 23, 26));
+  background-color: rgb(var(--now-color_background--primary, 255, 255, 255));
+  padding: var(--now-static-space--xl, 1.5rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--now-static-space--lg, 1rem);
+}
+
+.xem h1 {
+  margin: 0;
+  font-size: var(--now-static-font-size--xl, 1.5rem);
+  font-weight: 600;
+  color: rgb(var(--now-color_text--primary, 16, 23, 26));
+}
+
+.xem p.xem-subtitle {
+  margin: var(--now-static-space--xs, 0.25rem) 0 0 0;
+  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+}
+
+.xem-card {
+  background-color: rgb(var(--now-container--color, 255, 255, 255));
+  border: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
+  border-radius: var(--now-container-card--border-radius, 8px);
+  box-shadow: var(--now-static-drop-shadow--sm);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.xem-card__header {
+  padding: var(--now-static-space--lg, 1rem);
+  border-bottom: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
+  font-weight: 600;
+}
+
+.xem-card__body {
+  padding: var(--now-static-space--lg, 1rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--now-static-space--lg, 1rem);
+}
+
+.xem-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--now-static-space--lg, 1rem);
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.xem-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.xem-label {
+  font-weight: var(--now-form-control_label--primary--font-weight, 600);
+  color: rgb(var(--now-form-control_label--primary--color, 16, 23, 26));
+  margin-bottom: var(--now-static-space--sm, 0.5rem);
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+}
+
+.xem-hint {
+  margin: var(--now-static-space--xs, 0.25rem) 0 0 0;
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
+}
+
+.xem input[type="text"],
+.xem select {
+  font-family: inherit;
+  font-size: 1rem;
+  width: 100%;
+  height: calc(1rem + var(--now-form-field--scale-size-block, 1) * 2rem / 2);
+  padding: 0 var(--now-static-space--md, 0.75rem);
+  margin: 0;
+  border: 1px solid rgb(var(--now-form-control-input--primary--border-color, 115, 127, 132));
+  border-radius: var(--now-form-control-input--primary--border-radius, 2px);
+  background-color: rgb(var(--now-input--background-color, 255, 255, 255));
+  color: rgb(var(--now-color_text--primary, 16, 23, 26));
+}
+
+.xem input[type="text"]:focus-visible,
+.xem select:focus-visible {
+  outline: none;
+  border-color: rgb(var(--now-form-control-input--primary--border-color--focus, 53, 147, 37));
+  box-shadow: inset 0 0 0 1px rgb(var(--now-form-control_focus-ring--primary--color, 53, 147, 37));
+}
+
+.xem input[type="text"]:disabled,
+.xem select:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.xem-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--now-static-space--sm, 0.5rem);
+  align-items: center;
+}
+
+.xem-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--now-static-space--sm, 0.5rem);
+  min-block-size: calc(1rem + var(--now-button--scale-size-block, 1) * 2rem / 2);
+  padding-inline: calc(1rem * var(--now-button--scale-size-inline, 1));
+  margin: 0;
+  border: 1px solid transparent;
+  border-radius: var(--now-actionable--border-radius, 6px);
+  font-family: inherit;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 100ms linear;
+}
+
+.xem-btn--primary {
+  background-color: rgb(var(--now-actionable--primary--background-color, 0, 128, 163));
+  color: rgb(var(--now-actionable_label--primary--color, 255, 255, 255));
+  border-color: rgb(var(--now-actionable--primary--border-color, 0, 128, 163));
+}
+
+.xem-btn--primary:hover {
+  background-color: rgb(var(--now-actionable--primary--background-color--hover, 0, 138, 173));
+}
+
+.xem-btn--secondary {
+  background-color: rgba(
+    var(--now-actionable--secondary--background-color, 0, 113, 143),
+    var(--now-actionable--background-color-alpha, 0)
+  );
+  color: rgb(var(--now-actionable_label--secondary--color, 0, 113, 143));
+  border-color: rgb(var(--now-actionable--secondary--border-color, 0, 113, 143));
+}
+
+.xem-btn--secondary:hover {
+  background-color: rgba(
+    var(--now-actionable--secondary--background-color--hover, 0, 76, 97),
+    var(--now-actionable--background-color-alpha--hover, 0.08)
+  );
+}
+
+.xem-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px rgb(var(--now-color_focus-ring_shadow, 53, 147, 37));
+}
+
+.xem-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.xem-alert {
+  padding: var(--now-static-space--md, 0.75rem) var(--now-static-space--lg, 1rem);
+  border-radius: var(--now-container--border-radius, 8px);
+  border: 1px solid transparent;
+  font-size: 1rem;
+}
+
+.xem-alert--info {
+  background-color: rgb(var(--now-alert--info--background-color, 214, 232, 240));
+  border-color: rgb(var(--now-alert--info--border-color, 151, 196, 214));
+  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
+}
+
+.xem-alert--warning {
+  background-color: rgb(var(--now-alert--warning--background-color, 239, 224, 176));
+  border-color: rgb(var(--now-alert--warning--border-color, 221, 182, 101));
+  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
+}
+
+.xem-alert--positive {
+  background-color: rgb(var(--now-alert--positive--background-color, 203, 230, 195));
+  border-color: rgb(var(--now-alert--positive--border-color, 147, 198, 131));
+  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
+}
+
+.xem-alert--critical {
+  background-color: rgb(var(--now-alert--critical--background-color, 250, 205, 210));
+  border-color: rgb(var(--now-alert--critical--border-color, 240, 142, 153));
+  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
+}
+
+.xem-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
+  border-radius: var(--now-container--border-radius, 8px);
+}
+
+.xem-table caption {
+  text-align: left;
+  padding: 0 0 var(--now-static-space--sm, 0.5rem) 0;
+  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+}
+
+.xem-table th,
+.xem-table td {
+  padding: var(--now-static-space--md, 0.75rem) var(--now-static-space--lg, 1rem);
+  border-bottom: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
+  text-align: left;
+  vertical-align: middle;
+}
+
+.xem-table thead {
+  background-color: rgb(var(--now-color_background--tertiary, 226, 229, 231));
+  font-weight: 600;
+}
+
+.xem-table tbody tr {
+  background-color: rgb(var(--now-color_background--primary, 255, 255, 255));
+}
+
+.xem-table tbody tr.xem-row--mapped {
+  background-color: rgba(var(--now-color--primary-1, 0, 128, 163), var(--now-opacity--least, 0.1));
+}
+
+.xem-field-name {
+  font-weight: 600;
+  font-family: var(--now-font-family, Lato, Arial, sans-serif);
+}
+
+.xem-badge {
+  display: inline-block;
+  padding: 0 var(--now-static-space--sm, 0.5rem);
+  border-radius: var(--now-static-border-radius--lg, 0.5rem);
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.xem-badge--mapped {
+  background-color: rgb(var(--now-indicator--primary_positive--background-color, 62, 134, 0));
+  color: rgb(var(--now-indicator_label--primary_positive--color, 255, 255, 255));
+  border-color: rgb(var(--now-indicator--primary_positive--border-color, 48, 103, 0));
+}
+
+.xem-badge--unmapped {
+  background-color: rgba(var(--now-color_background--tertiary, 226, 229, 231), 1);
+  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
+  border-color: rgb(var(--now-container--border-color, 207, 213, 215));
+}
+
+.xem-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 768px) {
+  .xem-form {
+    grid-template-columns: 1fr;
+  }
+}</style>
+  <main class="xem" id="xem_root">
+    <header>
+      <h1>Xactly Estimator field mapping</h1>
+      <p class="xem-subtitle">Map each Xactly field to a column on the chosen ServiceNow object. One row per Xactly field.</p>
+    </header>
+    <div id="xem_status" class="xem-alert xem-alert--info" role="status" aria-live="polite" hidden="hidden"></div>
+    <section class="xem-card" aria-labelledby="xem_scope_heading">
+      <div class="xem-card__header" id="xem_scope_heading">Mapping scope</div>
+      <div class="xem-card__body">
+        <div class="xem-form">
+          <div class="xem-field">
+            <label class="xem-label" for="xem_map_name">Map name</label>
+            <input type="text" id="xem_map_name" name="map_name" list="xem_map_name_options" maxlength="25" autocomplete="off" aria-describedby="xem_map_name_hint"></input>
+            <datalist id="xem_map_name_options"></datalist>
+            <p class="xem-hint" id="xem_map_name_hint">Existing map names are suggested. Free text, 25 characters max.</p>
+          </div>
+          <div class="xem-field">
+            <label class="xem-label" for="xem_object_name">Object name</label>
+            <input type="text" id="xem_object_name" name="object_name" autocomplete="off" aria-describedby="xem_object_name_hint"></input>
+            <p class="xem-hint" id="xem_object_name_hint">Table whose columns are offered, read live from the dictionary.</p>
+          </div>
+          <div class="xem-field">
+            <label class="xem-label" for="xem_custom_field">Add custom Xactly field</label>
+            <input type="text" id="xem_custom_field" name="custom_field" autocomplete="off" aria-describedby="xem_custom_field_hint"></input>
+            <p class="xem-hint" id="xem_custom_field_hint">Appends an extra row for a Xactly field that is not in the base list.</p>
+          </div>
+        </div>
+        <div class="xem-actions">
+          <button type="button" class="xem-btn xem-btn--secondary" id="xem_load_btn">Load mappings</button>
+          <button type="button" class="xem-btn xem-btn--secondary" id="xem_add_btn">Add field row</button>
+          <button type="button" class="xem-btn xem-btn--primary" id="xem_save_btn">Save mappings</button>
+        </div>
+      </div>
+    </section>
+    <section class="xem-card" aria-labelledby="xem_rows_heading">
+      <div class="xem-card__header" id="xem_rows_heading">Field mappings</div>
+      <div class="xem-card__body">
+        <div id="xem_object_warning" class="xem-alert xem-alert--warning" role="status" aria-live="polite" hidden="hidden"></div>
+        <table class="xem-table" id="xem_table">
+          <caption class="xem-sr-only">Xactly field to ServiceNow field mapping</caption>
+          <thead>
+            <tr>
+              <th scope="col">Xactly field</th>
+              <th scope="col">ServiceNow field</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="xem_rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</j:jelly>]]></html>
+        <name>field_mapping</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-11-17 07:22:17</sys_created_on>
+        <sys_id>9eb202272c714033870b1c876e1f74a7</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>field_mapping</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ui_page_9eb202272c714033870b1c876e1f74a7</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-17 07:22:17</sys_updated_on>
+    </sys_ui_page>
+</record_update>

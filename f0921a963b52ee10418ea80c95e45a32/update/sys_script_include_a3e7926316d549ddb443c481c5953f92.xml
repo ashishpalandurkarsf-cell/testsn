@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_script_include">
+    <sys_script_include action="INSERT_OR_UPDATE">
+        <access>package_private</access>
+        <active>true</active>
+        <api_name>x_xarp_xactly_es_0.XactlyEstimatorMappingService</api_name>
+        <caller_access/>
+        <client_callable>false</client_callable>
+        <description>Server logic for the Xactly Estimator field mapping screen: dictionary field reads, Xactly field discovery, map names, and mapping insert/update/delete.</description>
+        <mobile_callable>false</mobile_callable>
+        <name>XactlyEstimatorMappingService</name>
+        <sandbox_callable>false</sandbox_callable>
+        <script><![CDATA[var XactlyEstimatorMappingService = Class.create()
+
+XactlyEstimatorMappingService.prototype = {
+    initialize: function () {
+        // The mapping table already exists on the instance. It is NEVER defined or seeded here.
+        this.table = 'x_xarp_xactly_es_0_xactly_estimator_mapping'
+        // TRAP #2: no Record() seed data is possible on this plain data table, so the
+        // canonical Xactly field list is a hardcoded base array that gets UNIONed at
+        // runtime with the distinct xactly_field_name values already stored in the table.
+        this.baseXactlyFields = ['amount', 'amountUnitType', 'incentiveDate', 'orderType', 'userEmail']
+        this.defaultObjectName = 'sn_opty_mgmt_core_opportunity'
+    },
+
+    /**
+     * Live column list for a table, read from sys_dictionary.
+     *
+     * TRAP #3: sn_opty_mgmt_core_opportunity lives in another scope. The first read is
+     * refused by the runtime (and auto-grants a sys_scope_privilege), so the read must
+     * never throw out of this method - it returns [] and lets the UI degrade gracefully.
+     */
+    getObjectFields: function (objectName) {
+        var fields = []
+        var name = this._trim(objectName)
+        if (!name) {
+            return fields
+        }
+        try {
+            var seen = {}
+            var gr = new GlideRecord('sys_dictionary')
+            gr.addQuery('name', name)
+            gr.addNotNullQuery('element')
+            gr.addQuery('internal_type', '!=', 'collection')
+            gr.orderBy('element')
+            gr.query()
+            while (gr.next()) {
+                var element = this._trim(gr.getValue('element'))
+                if (!element || element === 'collection' || seen[element]) {
+                    continue
+                }
+                seen[element] = true
+                fields.push({
+                    element: element,
+                    label: this._trim(gr.getValue('column_label')) || element,
+                })
+            }
+        } catch (e) {
+            gs.warn(
+                '[XactlyEstimatorMappingService] sys_dictionary read refused for table ' +
+                    name +
+                    ' - returning no fields. Detail: ' +
+                    e,
+            )
+            return []
+        }
+        return fields
+    },
+
+    /**
+     * Hardcoded base Xactly field list UNION the distinct xactly_field_name values
+     * already present in the mapping table. Base order is preserved, discovered
+     * custom names are appended alphabetically.
+     */
+    getXactlyFields: function () {
+        var result = []
+        var seen = {}
+        var i
+        for (i = 0; i < this.baseXactlyFields.length; i++) {
+            var base = this.baseXactlyFields[i]
+            if (!seen[base]) {
+                seen[base] = true
+                result.push(base)
+            }
+        }
+        var discovered = this._distinctValues('xactly_field_name')
+        discovered.sort()
+        for (i = 0; i < discovered.length; i++) {
+            var extra = discovered[i]
+            if (extra && !seen[extra]) {
+                seen[extra] = true
+                result.push(extra)
+            }
+        }
+        return result
+    },
+
+    /** Distinct map_name values already stored in the mapping table. */
+    getMapNames: function () {
+        var names = this._distinctValues('map_name')
+        names.sort()
+        return names
+    },
+
+    /** Existing mappings for one map_name + object_name pair. */
+    getMappings: function (mapName, objectName) {
+        var rows = []
+        var map = this._trim(mapName)
+        var object = this._trim(objectName)
+        if (!map || !object) {
+            return rows
+        }
+        try {
+            var gr = new GlideRecord(this.table)
+            gr.addQuery('map_name', map)
+            gr.addQuery('object_name', object)
+            gr.orderBy('xactly_field_name')
+            gr.query()
+            while (gr.next()) {
+                rows.push({
+                    sys_id: gr.getUniqueValue(),
+                    map_name: gr.getValue('map_name'),
+                    object_name: gr.getValue('object_name'),
+                    xactly_field_name: gr.getValue('xactly_field_name'),
+                    field_name: gr.getValue('field_name') || '',
+                })
+            }
+        } catch (e) {
+            gs.error('[XactlyEstimatorMappingService] getMappings failed: ' + e)
+            return []
+        }
+        return rows
+    },
+
+    /**
+     * Everything the screen needs for one load, so the REST resource stays thin.
+     */
+    getLoadData: function (mapName, objectName) {
+        var object = this._trim(objectName) || this.defaultObjectName
+        var map = this._trim(mapName)
+        var objectFields = this.getObjectFields(object)
+        return {
+            ok: true,
+            map_name: map,
+            object_name: object,
+            map_names: this.getMapNames(),
+            xactly_fields: this.getXactlyFields(),
+            object_fields: objectFields,
+            object_fields_available: objectFields.length > 0,
+            mappings: this.getMappings(map, object),
+        }
+    },
+
+    /**
+     * Insert newly mapped rows, update changed rows, delete explicitly cleared rows.
+     * Strictly scoped to map_name + object_name, and only ever touches this.table.
+     */
+    saveMappings: function (mapName, objectName, rows) {
+        var result = {
+            ok: false,
+            inserted: 0,
+            updated: 0,
+            deleted: 0,
+            unchanged: 0,
+            skipped: 0,
+            message: '',
+        }
+        var map = this._trim(mapName)
+        var object = this._trim(objectName)
+        if (!map || !object) {
+            result.message = 'Map name and object name are both required.'
+            return result
+        }
+        if (!rows || !rows.length) {
+            result.ok = true
+            result.message = 'Nothing to save.'
+            return result
+        }
+        try {
+            for (var i = 0; i < rows.length; i++) {
+                var row = rows[i] || {}
+                var xactlyField = this._trim(row.xactly_field_name)
+                var fieldName = this._trim(row.field_name)
+                if (!xactlyField) {
+                    result.skipped++
+                    continue
+                }
+
+                var existing = new GlideRecord(this.table)
+                existing.addQuery('map_name', map)
+                existing.addQuery('object_name', object)
+                existing.addQuery('xactly_field_name', xactlyField)
+                existing.setLimit(1)
+                existing.query()
+
+                if (existing.next()) {
+                    if (!fieldName) {
+                        // Only reached when the user explicitly cleared this row.
+                        existing.deleteRecord()
+                        result.deleted++
+                    } else if (existing.getValue('field_name') !== fieldName) {
+                        existing.setValue('field_name', fieldName)
+                        existing.update()
+                        result.updated++
+                    } else {
+                        result.unchanged++
+                    }
+                } else if (fieldName) {
+                    var fresh = new GlideRecord(this.table)
+                    fresh.initialize()
+                    fresh.setValue('map_name', map)
+                    fresh.setValue('object_name', object)
+                    fresh.setValue('xactly_field_name', xactlyField)
+                    fresh.setValue('field_name', fieldName)
+                    fresh.insert()
+                    result.inserted++
+                } else {
+                    // Never mapped and still empty - nothing to do.
+                    result.unchanged++
+                }
+            }
+            result.ok = true
+            result.message =
+                result.inserted +
+                ' inserted, ' +
+                result.updated +
+                ' updated, ' +
+                result.deleted +
+                ' deleted, ' +
+                result.unchanged +
+                ' unchanged.'
+        } catch (e) {
+            result.ok = false
+            result.message = 'Save failed: ' + e
+            gs.error('[XactlyEstimatorMappingService] saveMappings failed: ' + e)
+        }
+        return result
+    },
+
+    _distinctValues: function (field) {
+        var values = []
+        var seen = {}
+        try {
+            var ga = new GlideAggregate(this.table)
+            ga.groupBy(field)
+            ga.query()
+            while (ga.next()) {
+                var value = this._trim(ga.getValue(field))
+                if (value && !seen[value]) {
+                    seen[value] = true
+                    values.push(value)
+                }
+            }
+        } catch (aggregateError) {
+            gs.warn(
+                '[XactlyEstimatorMappingService] GlideAggregate on ' +
+                    field +
+                    ' failed, falling back to GlideRecord: ' +
+                    aggregateError,
+            )
+            try {
+                var gr = new GlideRecord(this.table)
+                gr.orderBy(field)
+                gr.query()
+                while (gr.next()) {
+                    var rowValue = this._trim(gr.getValue(field))
+                    if (rowValue && !seen[rowValue]) {
+                        seen[rowValue] = true
+                        values.push(rowValue)
+                    }
+                }
+            } catch (recordError) {
+                gs.error('[XactlyEstimatorMappingService] distinct read failed: ' + recordError)
+            }
+        }
+        return values
+    },
+
+    _trim: function (value) {
+        if (value === null || value === undefined) {
+            return ''
+        }
+        return ('' + value).trim()
+    },
+
+    type: 'XactlyEstimatorMappingService',
+}
+]]></script>
+        <sys_class_name>sys_script_include</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-11-17 07:22:16</sys_created_on>
+        <sys_id>a3e7926316d549ddb443c481c5953f92</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>XactlyEstimatorMappingService</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_script_include_a3e7926316d549ddb443c481c5953f92</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-17 07:22:16</sys_updated_on>
+    </sys_script_include>
+</record_update>
