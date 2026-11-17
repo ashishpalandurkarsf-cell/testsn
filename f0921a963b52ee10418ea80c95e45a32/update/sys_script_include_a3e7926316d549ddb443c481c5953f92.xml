@@ -67,6 +67,110 @@ XactlyEstimatorMappingService.prototype = {
     },
 
     /**
+     * Searchable table list for the object picker, read live from sys_db_object.
+     *
+     * - query with 2+ characters -> name OR label contains the term, ordered by
+     *   name, capped at 50 rows.
+     * - empty query -> a small useful default set: the distinct object_name values
+     *   already stored in the mapping table plus the default opportunity table.
+     *
+     * TRAP #3: this is a new cross-scope dictionary-style read, so it follows the
+     * same contract as getObjectFields() - try/catch, return [], never throw.
+     */
+    getTables: function (query) {
+        var term = this._trim(query)
+        try {
+            if (term.length >= 2) {
+                return this._searchTables(term)
+            }
+            return this._defaultTables()
+        } catch (e) {
+            gs.warn(
+                '[XactlyEstimatorMappingService] sys_db_object read refused for query "' +
+                    term +
+                    '" - returning no tables. Detail: ' +
+                    e,
+            )
+            return []
+        }
+    },
+
+    /** sys_db_object rows whose name OR label contains the term. Max 50, ordered by name. */
+    _searchTables: function (term) {
+        var tables = []
+        var seen = {}
+        var gr = new GlideRecord('sys_db_object')
+        // One query object, so the two OR branches stay grouped together instead of
+        // leaking out and widening the whole condition.
+        var condition = gr.addQuery('name', 'CONTAINS', term)
+        condition.addOrCondition('label', 'CONTAINS', term)
+        gr.orderBy('name')
+        gr.setLimit(50)
+        gr.query()
+        while (gr.next()) {
+            var name = this._trim(gr.getValue('name'))
+            if (!name || seen[name]) {
+                continue
+            }
+            seen[name] = true
+            tables.push({
+                name: name,
+                label: this._trim(gr.getValue('label')) || name,
+            })
+        }
+        return tables
+    },
+
+    /** Default (no-query) set: already-mapped object_name values plus the default object. */
+    _defaultTables: function () {
+        var names = []
+        var seen = {}
+        var discovered = this._distinctValues('object_name')
+        discovered.sort()
+        discovered.push(this.defaultObjectName)
+        for (var i = 0; i < discovered.length; i++) {
+            var name = this._trim(discovered[i])
+            if (name && !seen[name]) {
+                seen[name] = true
+                names.push(name)
+            }
+        }
+        var labels = this._tableLabels(names)
+        var tables = []
+        for (var j = 0; j < names.length; j++) {
+            tables.push({
+                name: names[j],
+                label: labels[names[j]] || names[j],
+            })
+        }
+        return tables
+    },
+
+    /** Best-effort label lookup for a list of table names. Unreadable rows just fall back. */
+    _tableLabels: function (names) {
+        var labels = {}
+        if (!names || !names.length) {
+            return labels
+        }
+        try {
+            var gr = new GlideRecord('sys_db_object')
+            gr.addQuery('name', 'IN', names.join(','))
+            gr.setLimit(names.length)
+            gr.query()
+            while (gr.next()) {
+                var name = this._trim(gr.getValue('name'))
+                var label = this._trim(gr.getValue('label'))
+                if (name && label) {
+                    labels[name] = label
+                }
+            }
+        } catch (e) {
+            gs.warn('[XactlyEstimatorMappingService] sys_db_object label lookup refused - using raw names. Detail: ' + e)
+        }
+        return labels
+    },
+
+    /**
      * Hardcoded base Xactly field list UNION the distinct xactly_field_name values
      * already present in the mapping table. Base order is preserved, discovered
      * custom names are appended alphabetically.

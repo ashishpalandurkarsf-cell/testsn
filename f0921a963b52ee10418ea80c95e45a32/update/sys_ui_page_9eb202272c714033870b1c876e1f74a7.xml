@@ -5,6 +5,7 @@
  * Client logic for the Xactly Estimator field-mapping UI Page.
  * Talks to the scoped Scripted REST API:
  *   GET  /api/x_xarp_xactly_es_0/xactly_mapping/load
+ *   GET  /api/x_xarp_xactly_es_0/xactly_mapping/tables?q=
  *   POST /api/x_xarp_xactly_es_0/xactly_mapping/save
  */
 var XEM = (function () {
@@ -14,6 +15,10 @@ var XEM = (function () {
     var DEFAULT_OBJECT = 'sn_opty_mgmt_core_opportunity'
     var DEFAULT_MAP = 'OppMap'
     var NONE_LABEL = '-- none --'
+    var NEW_MAP_VALUE = '__new__'
+    var NEW_MAP_LABEL = '+ New map name...'
+    var TABLE_MIN_CHARS = 2
+    var TABLE_DEBOUNCE_MS = 250
 
     var state = {
         objectFields: [],
@@ -21,7 +26,20 @@ var XEM = (function () {
         extraFields: [],
         mappings: {},
         objectFieldsAvailable: false,
+        mapNames: [],
+        defaultTables: [],
+        lastObjectName: '',
+        /**
+         * PERSISTENCE BOUNDARY - session-only annotations keyed by xactly_field_name.
+         * The mapping table has only map_name/object_name/field_name/xactly_field_name,
+         * so label / data type / sample value live here, are rendered on the row, and
+         * are discarded on every reload. They are NEVER sent to /save.
+         */
+        annotations: {},
     }
+
+    var tableSearchTimer = null
+    var modalReturnFocus = null
 
     function el(id) {
         return document.getElementById(id)
@@ -120,6 +138,187 @@ var XEM = (function () {
         return value === null || value === undefined ? '' : ('' + value).trim()
     }
 
+    /* ---------------------------------------------------------------- map name */
+
+    /**
+     * Single source of truth for the map name: the typed value when the
+     * "+ New map name..." option is selected, otherwise the select's value.
+     */
+    function mapName() {
+        var select = el('xem_map_name')
+        if (!select) {
+            return ''
+        }
+        if (select.value === NEW_MAP_VALUE) {
+            var input = el('xem_map_name_new')
+            return input ? trim(input.value) : ''
+        }
+        return trim(select.value)
+    }
+
+    function isNewMapMode() {
+        var select = el('xem_map_name')
+        return !!select && select.value === NEW_MAP_VALUE
+    }
+
+    /** Show/hide the adjacent "new map name" text input to match the select. */
+    function syncMapNameMode(clearTyped) {
+        var input = el('xem_map_name_new')
+        if (!input) {
+            return
+        }
+        var isNew = isNewMapMode()
+        input.hidden = !isNew
+        input.setAttribute('aria-hidden', isNew ? 'false' : 'true')
+        if (!isNew && clearTyped) {
+            input.value = ''
+        }
+    }
+
+    /**
+     * Rebuild the map-name select from the stored names returned by /load, keeping
+     * "+ New map name..." as the trailing option. `preferred` wins when it exists,
+     * then OppMap, then the first stored name, then new-map mode.
+     */
+    function renderMapNameOptions(names, preferred) {
+        var select = el('xem_map_name')
+        if (!select) {
+            return
+        }
+        var list = []
+        var seen = {}
+        var source = names || []
+        for (var i = 0; i < source.length; i++) {
+            var name = trim(source[i])
+            if (name && !seen[name]) {
+                seen[name] = true
+                list.push(name)
+            }
+        }
+        state.mapNames = list
+
+        var wasNewMode = isNewMapMode()
+        var desired = trim(preferred)
+
+        select.textContent = ''
+        for (var j = 0; j < list.length; j++) {
+            var option = document.createElement('option')
+            option.value = list[j]
+            option.textContent = list[j]
+            select.appendChild(option)
+        }
+        var newOption = document.createElement('option')
+        newOption.value = NEW_MAP_VALUE
+        newOption.textContent = NEW_MAP_LABEL
+        select.appendChild(newOption)
+
+        if (desired && seen[desired]) {
+            // A name that was just typed and saved now exists - select it for real.
+            select.value = desired
+            syncMapNameMode(true)
+            return
+        }
+        if (wasNewMode) {
+            select.value = NEW_MAP_VALUE
+        } else if (seen[DEFAULT_MAP]) {
+            select.value = DEFAULT_MAP
+        } else if (list.length) {
+            select.value = list[0]
+        } else {
+            select.value = NEW_MAP_VALUE
+        }
+        syncMapNameMode(false)
+    }
+
+    /* ------------------------------------------------------- table (object) search */
+
+    function announceTables(count, query) {
+        var node = el('xem_object_search_status')
+        if (!node) {
+            return
+        }
+        if (query) {
+            node.textContent = count + ' table(s) match "' + query + '".'
+        } else {
+            node.textContent = count + ' suggested table(s) available.'
+        }
+    }
+
+    function renderTableOptions(tables, query) {
+        var list = el('xem_object_name_options')
+        if (!list) {
+            return
+        }
+        list.textContent = ''
+        var rendered = 0
+        var source = tables || []
+        for (var i = 0; i < source.length; i++) {
+            var table = source[i] || {}
+            var name = trim(table.name)
+            if (!name) {
+                continue
+            }
+            var label = trim(table.label) || name
+            var option = document.createElement('option')
+            option.value = name
+            option.label = label + ' (' + name + ')'
+            option.textContent = option.label
+            list.appendChild(option)
+            rendered++
+        }
+        announceTables(rendered, query)
+    }
+
+    /** GET /tables?q= - capped server side at 50 rows, degrades silently to the seed set. */
+    function fetchTables(query) {
+        var term = trim(query)
+        return request('/tables?q=' + encodeURIComponent(term), { method: 'GET' })
+            .then(function (data) {
+                var tables = data.tables || []
+                if (!term) {
+                    state.defaultTables = tables
+                }
+                renderTableOptions(tables, term)
+                return tables
+            })
+            .catch(function () {
+                // Suggestions are a convenience only - the field stays usable as text.
+                renderTableOptions(state.defaultTables, '')
+                return []
+            })
+    }
+
+    function queueTableSearch(value) {
+        if (tableSearchTimer) {
+            window.clearTimeout(tableSearchTimer)
+            tableSearchTimer = null
+        }
+        var term = trim(value)
+        if (term.length < TABLE_MIN_CHARS) {
+            renderTableOptions(state.defaultTables, '')
+            return
+        }
+        tableSearchTimer = window.setTimeout(function () {
+            tableSearchTimer = null
+            fetchTables(term)
+        }, TABLE_DEBOUNCE_MS)
+    }
+
+    function objectName() {
+        var input = el('xem_object_name')
+        return input ? trim(input.value) : ''
+    }
+
+    function reloadIfObjectChanged() {
+        var current = objectName()
+        if (!current || current === state.lastObjectName) {
+            return
+        }
+        load()
+    }
+
+    /* ------------------------------------------------------------------- rows */
+
     function allXactlyFields() {
         var seen = {}
         var combined = []
@@ -197,6 +396,39 @@ var XEM = (function () {
         }
     }
 
+    function chip(text) {
+        var node = document.createElement('span')
+        node.className = 'xem-chip'
+        node.textContent = text
+        return node
+    }
+
+    /** Renders the session-only annotations (if any) under the technical name. */
+    function appendAnnotations(nameCell, xactlyField) {
+        var annotation = state.annotations[xactlyField]
+        if (!annotation) {
+            return
+        }
+        if (annotation.label) {
+            var labelNode = document.createElement('div')
+            labelNode.className = 'xem-field-name__label'
+            labelNode.textContent = annotation.label
+            nameCell.appendChild(labelNode)
+        }
+        var chips = document.createElement('div')
+        chips.className = 'xem-chips'
+        if (annotation.dataType) {
+            chips.appendChild(chip(annotation.dataType))
+        }
+        if (annotation.sample) {
+            chips.appendChild(chip('e.g. ' + annotation.sample))
+        }
+        if (chips.childNodes.length) {
+            chips.appendChild(chip('session only'))
+            nameCell.appendChild(chips)
+        }
+    }
+
     function renderRows() {
         var body = el('xem_rows')
         if (!body) {
@@ -215,7 +447,11 @@ var XEM = (function () {
 
             var nameCell = document.createElement('td')
             nameCell.className = 'xem-field-name'
-            nameCell.textContent = xactlyField
+            var technical = document.createElement('div')
+            technical.className = 'xem-field-name__technical'
+            technical.textContent = xactlyField
+            nameCell.appendChild(technical)
+            appendAnnotations(nameCell, xactlyField)
             row.appendChild(nameCell)
 
             var selectCell = document.createElement('td')
@@ -233,19 +469,7 @@ var XEM = (function () {
         }
     }
 
-    function renderMapNameOptions(names) {
-        var list = el('xem_map_name_options')
-        if (!list) {
-            return
-        }
-        list.textContent = ''
-        for (var i = 0; i < names.length; i++) {
-            var option = document.createElement('option')
-            option.value = names[i]
-            list.appendChild(option)
-        }
-    }
-
+    /** Only ever xactly_field_name + field_name. Annotations are never sent. */
     function collectRows() {
         var rows = []
         var selects = document.querySelectorAll('#xem_rows select[data-xactly-field]')
@@ -258,16 +482,20 @@ var XEM = (function () {
         return rows
     }
 
+    /* ------------------------------------------------------------- load / save */
+
     function load() {
-        var mapName = trim(el('xem_map_name').value)
-        var objectName = trim(el('xem_object_name').value) || DEFAULT_OBJECT
-        el('xem_object_name').value = objectName
+        var requestedMap = mapName()
+        var requestedObject = objectName() || DEFAULT_OBJECT
+        el('xem_object_name').value = requestedObject
+        state.lastObjectName = requestedObject
 
         busy(true)
         setStatus('info', 'Loading mappings...')
         setObjectWarning('')
 
-        var query = '/load?map_name=' + encodeURIComponent(mapName) + '&object_name=' + encodeURIComponent(objectName)
+        var query =
+            '/load?map_name=' + encodeURIComponent(requestedMap) + '&object_name=' + encodeURIComponent(requestedObject)
 
         return request(query, { method: 'GET' })
             .then(function (data) {
@@ -275,6 +503,8 @@ var XEM = (function () {
                 state.xactlyFields = data.xactly_fields || []
                 state.objectFieldsAvailable = state.objectFields.length > 0
                 state.mappings = {}
+                // Session-only annotations are deliberately discarded on reload.
+                state.annotations = {}
 
                 var mappings = data.mappings || []
                 for (var i = 0; i < mappings.length; i++) {
@@ -286,16 +516,19 @@ var XEM = (function () {
                     }
                 }
 
-                renderMapNameOptions(data.map_names || [])
+                // Rebuild the select, keeping the requested map selected when it exists
+                // so stored mappings stay pre-selected and mapped rows stay flagged.
+                renderMapNameOptions(data.map_names || [], data.map_name || requestedMap)
                 renderRows()
 
-                var mappedCount = (data.mappings || []).length
+                var effectiveMap = mapName()
+                var mappedCount = mappings.length
                 if (!state.objectFieldsAvailable) {
                     // TRAP #3 - the first cross-scope dictionary read is refused while the
                     // scope privilege is granted, so degrade with a friendly hint.
                     setObjectWarning(
                         'No fields returned yet for ' +
-                            objectName +
+                            requestedObject +
                             '. This is expected on the very first load while access to the dictionary is granted. ' +
                             'Reload the page or press "Load mappings" again to populate the field list. Stored mappings are preserved.',
                     )
@@ -306,21 +539,21 @@ var XEM = (function () {
                         'Loaded ' +
                             state.objectFields.length +
                             ' fields from ' +
-                            objectName +
+                            requestedObject +
                             ', ' +
                             mappedCount +
                             ' existing mapping(s) for map "' +
-                            (mapName || '(none)') +
+                            (effectiveMap || '(none)') +
                             '".',
                     )
                 }
 
-                var names = data.map_names || []
-                if (mapName && names.length && names.indexOf(mapName) === -1) {
+                var names = state.mapNames
+                if (effectiveMap && names.length && names.indexOf(effectiveMap) === -1) {
                     setStatus(
                         'info',
                         'Map "' +
-                            mapName +
+                            effectiveMap +
                             '" has no saved rows yet. Existing maps: ' +
                             names.join(', ') +
                             '. Saving will create it.',
@@ -336,16 +569,19 @@ var XEM = (function () {
     }
 
     function save() {
-        var mapName = trim(el('xem_map_name').value)
-        var objectName = trim(el('xem_object_name').value)
-        if (!mapName || !objectName) {
+        var map = mapName()
+        var object = objectName()
+        if (!map || !object) {
             setStatus('critical', 'Map name and object name are both required before saving.')
+            if (!map && isNewMapMode()) {
+                el('xem_map_name_new').focus()
+            }
             return
         }
 
         var body = JSON.stringify({
-            map_name: mapName,
-            object_name: objectName,
+            map_name: map,
+            object_name: object,
             rows: collectRows(),
         })
 
@@ -361,9 +597,9 @@ var XEM = (function () {
                 setStatus(
                     'positive',
                     'Saved map "' +
-                        mapName +
+                        map +
                         '" on ' +
-                        objectName +
+                        object +
                         ': ' +
                         data.inserted +
                         ' inserted, ' +
@@ -384,48 +620,179 @@ var XEM = (function () {
             })
     }
 
-    function addCustomField() {
-        var input = el('xem_custom_field')
-        var name = trim(input.value)
+    /* ------------------------------------------------------- add-custom-field modal */
+
+    function setModalError(message) {
+        var node = el('xem_modal_error')
+        if (!node) {
+            return
+        }
+        if (!message) {
+            node.hidden = true
+            node.textContent = ''
+            return
+        }
+        node.textContent = message
+        node.hidden = false
+    }
+
+    function modalFocusables() {
+        var dialog = el('xem_modal')
+        if (!dialog) {
+            return []
+        }
+        var nodes = dialog.querySelectorAll('input, select, textarea, button, [href], [tabindex]')
+        var usable = []
+        for (var i = 0; i < nodes.length; i++) {
+            var node = nodes[i]
+            if (node.disabled || node.hidden || node.getAttribute('tabindex') === '-1') {
+                continue
+            }
+            usable.push(node)
+        }
+        return usable
+    }
+
+    function onModalKeydown(event) {
+        if (event.key === 'Escape' || event.key === 'Esc') {
+            event.preventDefault()
+            closeModal()
+            return
+        }
+        if (event.key !== 'Tab') {
+            return
+        }
+        var items = modalFocusables()
+        if (!items.length) {
+            return
+        }
+        var first = items[0]
+        var last = items[items.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault()
+            last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault()
+            first.focus()
+        }
+    }
+
+    function openModal() {
+        var backdrop = el('xem_modal_backdrop')
+        if (!backdrop) {
+            return
+        }
+        modalReturnFocus = document.activeElement
+        el('xem_cf_name').value = ''
+        el('xem_cf_label').value = ''
+        el('xem_cf_type').value = 'String'
+        el('xem_cf_sample').value = ''
+        setModalError('')
+        backdrop.hidden = false
+        backdrop.setAttribute('aria-hidden', 'false')
+        document.addEventListener('keydown', onModalKeydown, true)
+        el('xem_cf_name').focus()
+    }
+
+    function closeModal() {
+        var backdrop = el('xem_modal_backdrop')
+        if (!backdrop || backdrop.hidden) {
+            return
+        }
+        backdrop.hidden = true
+        backdrop.setAttribute('aria-hidden', 'true')
+        document.removeEventListener('keydown', onModalKeydown, true)
+        var target = modalReturnFocus && modalReturnFocus.focus ? modalReturnFocus : el('xem_add_btn')
+        modalReturnFocus = null
+        if (target && target.focus) {
+            target.focus()
+        }
+    }
+
+    /**
+     * Adds the row. Only the technical name (xactly_field_name) is persistable; the
+     * label, data type and sample value are stored in state.annotations for this
+     * session only and are never sent to /save.
+     */
+    function submitModal() {
+        var nameInput = el('xem_cf_name')
+        var name = trim(nameInput.value)
         if (!name) {
-            setStatus('warning', 'Type a Xactly field name before adding a row.')
-            input.focus()
+            setModalError('Technical name is required.')
+            nameInput.focus()
             return
         }
         if (allXactlyFields().indexOf(name) !== -1) {
-            setStatus('warning', 'Xactly field "' + name + '" already has a row.')
-            input.value = ''
+            setModalError('Xactly field "' + name + '" already has a row.')
+            nameInput.focus()
+            nameInput.select()
             return
         }
+
         state.extraFields.push(name)
+        state.annotations[name] = {
+            label: trim(el('xem_cf_label').value),
+            dataType: trim(el('xem_cf_type').value),
+            sample: trim(el('xem_cf_sample').value),
+        }
         renderRows()
-        input.value = ''
-        setStatus('info', 'Added a row for Xactly field "' + name + '". Map it, then save.')
+        closeModal()
+        setStatus(
+            'info',
+            'Added a row for Xactly field "' +
+                name +
+                '". Map it, then save. Label, data type and sample value are shown for this session only.',
+        )
     }
+
+    /* ------------------------------------------------------------------- wiring */
 
     function init() {
         if (!el('xem_root')) {
             return
         }
-        el('xem_map_name').value = DEFAULT_MAP
         el('xem_object_name').value = DEFAULT_OBJECT
+        state.lastObjectName = DEFAULT_OBJECT
+        // Seed the select so the very first /load already asks for OppMap.
+        renderMapNameOptions([DEFAULT_MAP], DEFAULT_MAP)
 
         el('xem_load_btn').addEventListener('click', load)
         el('xem_save_btn').addEventListener('click', save)
-        el('xem_add_btn').addEventListener('click', addCustomField)
+        el('xem_add_btn').addEventListener('click', openModal)
 
-        el('xem_custom_field').addEventListener('keydown', function (event) {
-            if (event.key === 'Enter') {
-                event.preventDefault()
-                addCustomField()
+        el('xem_cf_cancel').addEventListener('click', closeModal)
+        el('xem_cf_submit').addEventListener('click', submitModal)
+        el('xem_modal_backdrop').addEventListener('click', function (event) {
+            if (event.target === el('xem_modal_backdrop')) {
+                closeModal()
             }
         })
-        el('xem_map_name').addEventListener('keydown', function (event) {
+        el('xem_cf_name').addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault()
+                submitModal()
+            }
+        })
+
+        el('xem_map_name').addEventListener('change', function () {
+            syncMapNameMode(true)
+            if (isNewMapMode()) {
+                el('xem_map_name_new').focus()
+            }
+            load()
+        })
+        el('xem_map_name_new').addEventListener('keydown', function (event) {
             if (event.key === 'Enter') {
                 event.preventDefault()
                 load()
             }
         })
+
+        el('xem_object_name').addEventListener('input', function () {
+            queueTableSearch(this.value)
+        })
+        el('xem_object_name').addEventListener('change', reloadIfObjectChanged)
+        el('xem_object_name').addEventListener('blur', reloadIfObjectChanged)
         el('xem_object_name').addEventListener('keydown', function (event) {
             if (event.key === 'Enter') {
                 event.preventDefault()
@@ -433,6 +800,8 @@ var XEM = (function () {
             }
         })
 
+        // Seed the table datalist with the no-query default set.
+        fetchTables('')
         load()
     }
 
@@ -442,7 +811,15 @@ var XEM = (function () {
         init()
     }
 
-    return { load: load, save: save, addCustomField: addCustomField, unwrap: unwrap }
+    return {
+        load: load,
+        save: save,
+        openModal: openModal,
+        closeModal: closeModal,
+        mapName: mapName,
+        fetchTables: fetchTables,
+        unwrap: unwrap,
+    }
 })()
 ]]></client_script>
         <description>Maps Xactly fields to columns of a ServiceNow object for a named map, backed by the Xactly Estimator Mapping API.</description>
@@ -465,6 +842,11 @@ var XEM = (function () {
   display: flex;
   flex-direction: column;
   gap: var(--now-static-space--lg, 1rem);
+}
+
+/* Native [hidden] must beat the display rules used by the modal and inline inputs. */
+.xem [hidden] {
+  display: none !important;
 }
 
 .xem h1 {
@@ -555,6 +937,24 @@ var XEM = (function () {
 .xem select:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+/* Map name select plus the revealed "new map name" input. */
+.xem-combo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--now-static-space--sm, 0.5rem);
+  align-items: center;
+}
+
+.xem-combo > select,
+.xem-combo > input[type="text"] {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.xem-req {
+  color: rgb(var(--now-color_text--critical, 182, 29, 44));
 }
 
 .xem-actions {
@@ -686,6 +1086,37 @@ var XEM = (function () {
   font-family: var(--now-font-family, Lato, Arial, sans-serif);
 }
 
+/* Session-only annotations rendered under the technical field name. */
+.xem-field-name__technical {
+  font-weight: 600;
+}
+
+.xem-field-name__label {
+  margin-top: var(--now-static-space--xs, 0.25rem);
+  font-weight: 400;
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
+}
+
+.xem-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--now-static-space--xs, 0.25rem);
+  margin-top: var(--now-static-space--xs, 0.25rem);
+}
+
+.xem-chip {
+  display: inline-block;
+  padding: 0 var(--now-static-space--sm, 0.5rem);
+  border-radius: var(--now-static-border-radius--lg, 0.5rem);
+  font-size: var(--now-static-font-size--sm, 0.75rem);
+  font-weight: 400;
+  background-color: rgb(var(--now-color_background--tertiary, 226, 229, 231));
+  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
+  border: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
+  white-space: nowrap;
+}
+
 .xem-badge {
   display: inline-block;
   padding: 0 var(--now-static-space--sm, 0.5rem);
@@ -705,6 +1136,61 @@ var XEM = (function () {
   background-color: rgba(var(--now-color_background--tertiary, 226, 229, 231), 1);
   color: rgb(var(--now-color_text--secondary, 75, 85, 89));
   border-color: rgb(var(--now-container--border-color, 207, 213, 215));
+}
+
+/* Modal dialog + backdrop. */
+.xem-modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--now-static-space--lg, 1rem);
+  background-color: rgba(var(--now-color--neutral-18, 16, 23, 26), var(--now-opacity--more, 0.6));
+  z-index: 1000;
+}
+
+.xem-modal__dialog {
+  width: 100%;
+  max-width: 32rem;
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--now-static-space--lg, 1rem);
+  padding: var(--now-static-space--xl, 1.5rem);
+  background-color: rgb(var(--now-container--color, 255, 255, 255));
+  color: rgb(var(--now-color_text--primary, 16, 23, 26));
+  border: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
+  border-radius: var(--now-container-card--border-radius, 8px);
+  box-shadow: var(--now-static-drop-shadow--lg, 0 8px 24px rgba(0, 0, 0, 0.25));
+}
+
+.xem-modal__title {
+  margin: 0;
+  font-size: var(--now-static-font-size--lg, 1.125rem);
+  font-weight: 600;
+}
+
+.xem-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--now-static-space--lg, 1rem);
+}
+
+.xem-modal__note {
+  margin: 0;
+  padding: var(--now-static-space--sm, 0.5rem) var(--now-static-space--md, 0.75rem);
+  border-radius: var(--now-container--border-radius, 8px);
+  background-color: rgb(var(--now-color_background--secondary, 243, 245, 246));
+  border: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
+}
+
+.xem-modal__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--now-static-space--sm, 0.5rem);
 }
 
 .xem-sr-only {
@@ -736,24 +1222,23 @@ var XEM = (function () {
         <div class="xem-form">
           <div class="xem-field">
             <label class="xem-label" for="xem_map_name">Map name</label>
-            <input type="text" id="xem_map_name" name="map_name" list="xem_map_name_options" maxlength="25" autocomplete="off" aria-describedby="xem_map_name_hint"></input>
-            <datalist id="xem_map_name_options"></datalist>
-            <p class="xem-hint" id="xem_map_name_hint">Existing map names are suggested. Free text, 25 characters max.</p>
+            <div class="xem-combo">
+              <select id="xem_map_name" name="map_name" aria-describedby="xem_map_name_hint"></select>
+              <input type="text" id="xem_map_name_new" name="map_name_new" maxlength="25" autocomplete="off" placeholder="New map name" aria-label="New map name" aria-describedby="xem_map_name_hint" hidden="hidden"></input>
+            </div>
+            <p class="xem-hint" id="xem_map_name_hint">Pick a stored map, or choose "+ New map name..." to type a new one (25 characters max).</p>
           </div>
           <div class="xem-field">
-            <label class="xem-label" for="xem_object_name">Object name</label>
-            <input type="text" id="xem_object_name" name="object_name" autocomplete="off" aria-describedby="xem_object_name_hint"></input>
-            <p class="xem-hint" id="xem_object_name_hint">Table whose columns are offered, read live from the dictionary.</p>
-          </div>
-          <div class="xem-field">
-            <label class="xem-label" for="xem_custom_field">Add custom Xactly field</label>
-            <input type="text" id="xem_custom_field" name="custom_field" autocomplete="off" aria-describedby="xem_custom_field_hint"></input>
-            <p class="xem-hint" id="xem_custom_field_hint">Appends an extra row for a Xactly field that is not in the base list.</p>
+            <label class="xem-label" for="xem_object_name">Object (table)</label>
+            <input type="text" id="xem_object_name" name="object_name" list="xem_object_name_options" autocomplete="off" aria-describedby="xem_object_name_hint"></input>
+            <datalist id="xem_object_name_options"></datalist>
+            <p class="xem-hint" id="xem_object_name_hint">Type 2 or more characters to search tables by name or label, then press Enter to load its columns.</p>
+            <p class="xem-sr-only" id="xem_object_search_status" role="status" aria-live="polite"></p>
           </div>
         </div>
         <div class="xem-actions">
           <button type="button" class="xem-btn xem-btn--secondary" id="xem_load_btn">Load mappings</button>
-          <button type="button" class="xem-btn xem-btn--secondary" id="xem_add_btn">Add field row</button>
+          <button type="button" class="xem-btn xem-btn--secondary" id="xem_add_btn">Add custom field</button>
           <button type="button" class="xem-btn xem-btn--primary" id="xem_save_btn">Save mappings</button>
         </div>
       </div>
@@ -775,6 +1260,46 @@ var XEM = (function () {
         </table>
       </div>
     </section>
+    <div class="xem-modal" id="xem_modal_backdrop" hidden="hidden" aria-hidden="true">
+      <div class="xem-modal__dialog" id="xem_modal" role="dialog" aria-modal="true" aria-labelledby="xem_modal_title">
+        <h2 class="xem-modal__title" id="xem_modal_title">Add custom external field</h2>
+        <div class="xem-modal__body">
+          <p class="xem-hint xem-modal__note" id="xem_modal_note">Label, data type and sample value are shown for this session only - the mapping table stores field names only.</p>
+          <div id="xem_modal_error" class="xem-alert xem-alert--critical" role="alert" hidden="hidden"></div>
+          <div class="xem-field">
+            <label class="xem-label" for="xem_cf_name">Technical name
+              <span class="xem-req" aria-hidden="true">*</span>
+            </label>
+            <input type="text" id="xem_cf_name" name="cf_name" autocomplete="off" required="required" aria-required="true" aria-describedby="xem_cf_name_hint"></input>
+            <p class="xem-hint" id="xem_cf_name_hint">Required. Stored as xactly_field_name. Must not duplicate an existing row.</p>
+          </div>
+          <div class="xem-field">
+            <label class="xem-label" for="xem_cf_label">Label</label>
+            <input type="text" id="xem_cf_label" name="cf_label" autocomplete="off" aria-describedby="xem_modal_note"></input>
+          </div>
+          <div class="xem-field">
+            <label class="xem-label" for="xem_cf_type">Data type</label>
+            <select id="xem_cf_type" name="cf_type" aria-describedby="xem_modal_note">
+              <option value="String">String</option>
+              <option value="Integer">Integer</option>
+              <option value="Decimal">Decimal</option>
+              <option value="Boolean">Boolean</option>
+              <option value="Date">Date</option>
+              <option value="Date/Time">Date/Time</option>
+              <option value="Reference">Reference</option>
+            </select>
+          </div>
+          <div class="xem-field">
+            <label class="xem-label" for="xem_cf_sample">Sample value</label>
+            <input type="text" id="xem_cf_sample" name="cf_sample" autocomplete="off" aria-describedby="xem_modal_note"></input>
+          </div>
+        </div>
+        <div class="xem-modal__footer">
+          <button type="button" class="xem-btn xem-btn--secondary" id="xem_cf_cancel">Cancel</button>
+          <button type="button" class="xem-btn xem-btn--primary" id="xem_cf_submit">Add field</button>
+        </div>
+      </div>
+    </div>
   </main>
 </j:jelly>]]></html>
         <name>field_mapping</name>

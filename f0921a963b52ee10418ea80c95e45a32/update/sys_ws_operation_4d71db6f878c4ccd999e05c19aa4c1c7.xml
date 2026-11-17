@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>cf9d01d3e73003009d6247e603f6a990</enforce_acl>
+        <http_method>GET</http_method>
+        <name>tables</name>
+        <operation_script><![CDATA[/**
+ * GET /api/x_xarp_xactly_es_0/xactly_mapping/tables?q=
+ *
+ * Thin resource: role gate, read the q query param, delegate to the Script Include.
+ * Returns { ok, tables:[{name, label}] }.
+ *
+ * response.setBody() output reaches the browser wrapped in a result envelope,
+ * which the UI Page client script unwraps through the shared request()/unwrap()
+ * path (see TRAP #1 there).
+ */
+;(function process(/*RESTAPIRequest*/ request, /*RESTAPIResponse*/ response) {
+    function firstValue(value, fallback) {
+        if (value === null || value === undefined) {
+            return fallback
+        }
+        if (Object.prototype.toString.call(value) === '[object Array]') {
+            return value.length ? ('' + value[0]).trim() : fallback
+        }
+        var text = ('' + value).trim()
+        return text ? text : fallback
+    }
+
+    if (!gs.hasRole('x_xarp_xactly_es_0.admin')) {
+        response.setStatus(403)
+        response.setBody({
+            ok: false,
+            message: 'The x_xarp_xactly_es_0.admin role is required to use the Xactly field mapping screen.',
+            tables: [],
+        })
+        return
+    }
+
+    var params = request.queryParams || {}
+    var query = firstValue(params.q, '')
+
+    try {
+        var service = new x_xarp_xactly_es_0.XactlyEstimatorMappingService()
+        response.setStatus(200)
+        response.setBody({ ok: true, tables: service.getTables(query) })
+    } catch (e) {
+        gs.error('[xactly_mapping/tables] ' + e)
+        response.setStatus(500)
+        response.setBody({ ok: false, message: 'Table lookup failed: ' + e, tables: [] })
+    }
+})(request, response)
+]]></operation_script>
+        <operation_uri>/api/x_xarp_xactly_es_0/xactly_mapping/tables</operation_uri>
+        <produces>application/json</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/tables</relative_path>
+        <request_example/>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description>Returns [{name, label}] tables for the searchable object picker. 2+ character q </short_description>
+        <support_trailing_slash>false</support_trailing_slash>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-11-17 08:42:41</sys_created_on>
+        <sys_id>4d71db6f878c4ccd999e05c19aa4c1c7</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>tables</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ws_operation_4d71db6f878c4ccd999e05c19aa4c1c7</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-17 08:42:41</sys_updated_on>
+        <web_service_definition display_value="Xactly Estimator Mapping API">f9518f62e3f149a88e87c0b65582c233</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>
