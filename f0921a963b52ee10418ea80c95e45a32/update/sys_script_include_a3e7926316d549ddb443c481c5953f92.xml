@@ -18,7 +18,7 @@ XactlyEstimatorMappingService.prototype = {
         // TRAP #2: no Record() seed data is possible on this plain data table, so the
         // canonical Xactly field list is a hardcoded base array that gets UNIONed at
         // runtime with the distinct xactly_field_name values already stored in the table.
-        this.baseXactlyFields = ['amount', 'amountUnitType', 'incentiveDate', 'orderType', 'userEmail']
+        this.baseXactlyFields = ['amount', 'amountUnitType', 'incentiveDate', 'orderType']
         this.defaultObjectName = 'sn_opty_mgmt_core_opportunity'
     },
 
@@ -69,8 +69,12 @@ XactlyEstimatorMappingService.prototype = {
     /**
      * Searchable table list for the object picker, read live from sys_db_object.
      *
-     * - query with 2+ characters -> name OR label contains the term, ordered by
-     *   name, capped at 50 rows.
+     * Any table on the instance is selectable - there is no scope or allow-list
+     * filter here, and the UI also accepts a typed name that never appeared in a
+     * suggestion list.
+     *
+     * - query with 1+ characters -> name OR label contains the term, ordered by
+     *   name, capped at 100 rows.
      * - empty query -> a small useful default set: the distinct object_name values
      *   already stored in the mapping table plus the default opportunity table.
      *
@@ -80,7 +84,7 @@ XactlyEstimatorMappingService.prototype = {
     getTables: function (query) {
         var term = this._trim(query)
         try {
-            if (term.length >= 2) {
+            if (term.length >= 1) {
                 return this._searchTables(term)
             }
             return this._defaultTables()
@@ -95,7 +99,7 @@ XactlyEstimatorMappingService.prototype = {
         }
     },
 
-    /** sys_db_object rows whose name OR label contains the term. Max 50, ordered by name. */
+    /** sys_db_object rows whose name OR label contains the term. Max 100, ordered by name. */
     _searchTables: function (term) {
         var tables = []
         var seen = {}
@@ -105,7 +109,7 @@ XactlyEstimatorMappingService.prototype = {
         var condition = gr.addQuery('name', 'CONTAINS', term)
         condition.addOrCondition('label', 'CONTAINS', term)
         gr.orderBy('name')
-        gr.setLimit(50)
+        gr.setLimit(100)
         gr.query()
         while (gr.next()) {
             var name = this._trim(gr.getValue('name'))

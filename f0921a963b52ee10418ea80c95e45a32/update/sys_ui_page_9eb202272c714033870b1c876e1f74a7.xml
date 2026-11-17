@@ -17,7 +17,7 @@ var XEM = (function () {
     var NONE_LABEL = '-- none --'
     var NEW_MAP_VALUE = '__new__'
     var NEW_MAP_LABEL = '+ New map name...'
-    var TABLE_MIN_CHARS = 2
+    var TABLE_MIN_CHARS = 1
     var TABLE_DEBOUNCE_MS = 250
 
     var state = {
@@ -269,7 +269,7 @@ var XEM = (function () {
         announceTables(rendered, query)
     }
 
-    /** GET /tables?q= - capped server side at 50 rows, degrades silently to the seed set. */
+    /** GET /tables?q= - capped server side at 100 rows, degrades silently to the seed set. */
     function fetchTables(query) {
         var term = trim(query)
         return request('/tables?q=' + encodeURIComponent(term), { method: 'GET' })
@@ -1232,7 +1232,7 @@ var XEM = (function () {
             <label class="xem-label" for="xem_object_name">Object (table)</label>
             <input type="text" id="xem_object_name" name="object_name" list="xem_object_name_options" autocomplete="off" aria-describedby="xem_object_name_hint"></input>
             <datalist id="xem_object_name_options"></datalist>
-            <p class="xem-hint" id="xem_object_name_hint">Type 2 or more characters to search tables by name or label, then press Enter to load its columns.</p>
+            <p class="xem-hint" id="xem_object_name_hint">Any table on the instance can be mapped. Start typing to search by name or label, or type a table name directly, then press Enter to load its columns.</p>
             <p class="xem-sr-only" id="xem_object_search_status" role="status" aria-live="polite"></p>
           </div>
         </div>
