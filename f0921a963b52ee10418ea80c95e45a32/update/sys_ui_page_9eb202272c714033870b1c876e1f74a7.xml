@@ -836,25 +836,34 @@ var XEM = (function () {
 .xem {
   /*
    * Component-scoped alias layer. Horizon's static font-size rungs are
-   * sm 0.75rem / md 1rem / lg 1.25rem / xl 1.5rem. Secondary copy needs a step
-   * between sm and md, and the page title a step above xl, so both are derived
-   * from the tokens rather than hardcoded.
+   * sm 0.75rem / md 1rem / lg 1.25rem / xl 1.5rem, which is sized for dense
+   * platform forms and reads small on a large monitor. Every size below is
+   * derived from those tokens multiplied by one knob, --xem-scale, so theme
+   * and instance density changes still propagate. Raise --xem-scale to make
+   * the whole page bigger; nothing else needs touching.
    */
-  --xem-font-size_secondary: calc(var(--now-static-font-size--md, 1rem) * 0.875);
-  --xem-font-size_heading-page: calc(var(--now-static-font-size--xl, 1.5rem) * 1.25);
+  --xem-scale: 1.35;
+
+  --xem-font-size_body: calc(var(--now-static-font-size--md, 1rem) * var(--xem-scale));
+  --xem-font-size_secondary: calc(var(--now-static-font-size--md, 1rem) * 0.875 * var(--xem-scale));
+  --xem-font-size_card-header: calc(var(--now-static-font-size--lg, 1.25rem) * var(--xem-scale));
+  --xem-font-size_modal-title: calc(var(--now-static-font-size--xl, 1.5rem) * var(--xem-scale));
+  --xem-font-size_heading-page: calc(var(--now-static-font-size--xl, 1.5rem) * 1.3 * var(--xem-scale));
   --xem-line-height_body: calc(var(--now-static-line-height, 1.25) * 1.2);
 
+  /* Control block size tracks the text size so taller type never clips. */
+  --xem-control_block-size: calc(var(--xem-font-size_body) * 2.4);
+
   font-family: var(--now-font-family, Lato, Arial, sans-serif);
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
   line-height: var(--xem-line-height_body);
   color: rgb(var(--now-color_text--primary, 16, 23, 26));
   background-color: rgb(var(--now-color_background--primary, 255, 255, 255));
-  padding: var(--now-static-space--xl, 1.5rem);
+  padding: var(--now-static-space--xxl, 2rem);
   display: flex;
   flex-direction: column;
-  gap: var(--now-static-space--xl, 1.5rem);
-  max-width: 90rem;
-  margin: 0 auto;
+  gap: var(--now-static-space--xxl, 2rem);
+  width: 100%;
 }
 
 /* Native [hidden] must beat the display rules used by the modal and inline inputs. */
@@ -873,7 +882,7 @@ var XEM = (function () {
 .xem p.xem-subtitle {
   margin: var(--now-static-space--sm, 0.5rem) 0 0 0;
   color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
   max-width: 70ch;
 }
 
@@ -890,7 +899,7 @@ var XEM = (function () {
 .xem-card__header {
   padding: var(--now-static-space--lg, 1rem) var(--now-static-space--xl, 1.5rem);
   border-bottom: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
-  font-size: var(--now-static-font-size--lg, 1.25rem);
+  font-size: var(--xem-font-size_card-header);
   font-weight: 600;
 }
 
@@ -919,7 +928,7 @@ var XEM = (function () {
   font-weight: var(--now-form-control_label--primary--font-weight, 600);
   color: rgb(var(--now-form-control_label--primary--color, 16, 23, 26));
   margin-bottom: var(--now-static-space--sm, 0.5rem);
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
 }
 
 .xem-hint {
@@ -932,10 +941,10 @@ var XEM = (function () {
 .xem input[type="text"],
 .xem select {
   font-family: inherit;
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
   width: 100%;
-  height: calc(1.25rem + var(--now-form-field--scale-size-block, 1) * 2rem / 2);
-  padding: 0 var(--now-static-space--md, 0.75rem);
+  height: var(--xem-control_block-size);
+  padding: 0 var(--now-static-space--lg, 1rem);
   margin: 0;
   border: 1px solid rgb(var(--now-form-control-input--primary--border-color, 115, 127, 132));
   border-radius: var(--now-form-control-input--primary--border-radius, 2px);
@@ -985,13 +994,13 @@ var XEM = (function () {
   display: inline-flex;
   align-items: center;
   gap: var(--now-static-space--sm, 0.5rem);
-  min-block-size: calc(1.25rem + var(--now-button--scale-size-block, 1) * 2rem / 2);
-  padding-inline: calc(1.25rem * var(--now-button--scale-size-inline, 1));
+  min-block-size: var(--xem-control_block-size);
+  padding-inline: calc(var(--xem-font-size_body) * 1.25);
   margin: 0;
   border: 1px solid transparent;
   border-radius: var(--now-actionable--border-radius, 6px);
   font-family: inherit;
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
   font-weight: 600;
   cursor: pointer;
   transition: background-color 100ms linear;
@@ -1034,10 +1043,10 @@ var XEM = (function () {
 }
 
 .xem-alert {
-  padding: var(--now-static-space--md, 0.75rem) var(--now-static-space--lg, 1rem);
+  padding: var(--now-static-space--lg, 1rem) var(--now-static-space--xl, 1.5rem);
   border-radius: var(--now-container--border-radius, 8px);
   border: 1px solid transparent;
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
   line-height: var(--xem-line-height_body);
 }
 
@@ -1085,7 +1094,7 @@ var XEM = (function () {
   border-bottom: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
   text-align: left;
   vertical-align: middle;
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
 }
 
 .xem-table thead {
@@ -1103,14 +1112,14 @@ var XEM = (function () {
 
 .xem-field-name {
   font-weight: 600;
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
   font-family: var(--now-font-family, Lato, Arial, sans-serif);
 }
 
 /* Session-only annotations rendered under the technical field name. */
 .xem-field-name__technical {
   font-weight: 600;
-  font-size: var(--now-static-font-size--md, 1rem);
+  font-size: var(--xem-font-size_body);
 }
 
 .xem-field-name__label {
@@ -1177,7 +1186,7 @@ var XEM = (function () {
 
 .xem-modal__dialog {
   width: 100%;
-  max-width: 32rem;
+  max-width: 46rem;
   max-height: 90vh;
   overflow-y: auto;
   display: flex;
@@ -1193,7 +1202,7 @@ var XEM = (function () {
 
 .xem-modal__title {
   margin: 0;
-  font-size: var(--now-static-font-size--xl, 1.5rem);
+  font-size: var(--xem-font-size_modal-title);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
