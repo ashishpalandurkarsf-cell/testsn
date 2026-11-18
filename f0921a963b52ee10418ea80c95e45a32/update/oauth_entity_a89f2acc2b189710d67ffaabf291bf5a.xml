@@ -11,8 +11,8 @@
         <bff_cookie_exchange_allowed>false</bff_cookie_exchange_allowed>
         <bind_token_to_session>false</bind_token_to_session>
         <certificate_url/>
-        <client_id>EnDszUlUXPpINIww7P0KqHLT4GKEbJr7</client_id>
-        <client_secret>﷞﷟﷒4577174a2b712210d67ffaabf291bfab﷬﷔1﷬﷭Eejz3mFIQiMYqcaP2-vyCg==qADOHaSvyVsHX_8kek4oNUn-is_Dezo71GzQmqBpvKjlq2_MvBmGeWyEIRg7oiTd﷮﷯</client_secret>
+        <client_id>2123214</client_id>
+        <client_secret>﷞﷟﷒a57e01a60f241f50d76d50e530d1b264﷬﷔1﷬﷭ScXBcEiz2b9AhoJrv-fmEw==72jI3dk5TkmMsI9iCU02_X-q-Ix98AT0qQ==﷮﷯</client_secret>
         <client_type/>
         <client_uuid>689f2acc2b189710d67ffaabf291bf5a</client_uuid>
         <code_challenge_method>S256</code_challenge_method>
@@ -45,14 +45,14 @@
         <sys_created_by>ashish.pal</sys_created_by>
         <sys_created_on>2026-10-28 08:38:01</sys_created_on>
         <sys_id>a89f2acc2b189710d67ffaabf291bf5a</sys_id>
-        <sys_mod_count>4</sys_mod_count>
+        <sys_mod_count>5</sys_mod_count>
         <sys_name>XactlyIntegration</sys_name>
         <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
         <sys_policy/>
         <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
         <sys_update_name>oauth_entity_a89f2acc2b189710d67ffaabf291bf5a</sys_update_name>
-        <sys_updated_by>ashish.pal</sys_updated_by>
-        <sys_updated_on>2026-10-30 11:48:28</sys_updated_on>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-17 07:17:37</sys_updated_on>
         <token_exchange_allowed>false</token_exchange_allowed>
         <token_format>opaque</token_format>
         <token_url>https://api-sandbox-s1.xactlycorp.com/api/oauth2/token</token_url>

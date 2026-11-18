@@ -10,7 +10,7 @@
 	return '';  // return the calculated value
 
 })(current);]]></calculation>
-        <choice/>
+        <choice>2</choice>
         <choice_field/>
         <choice_table/>
         <column_label>Xactly Field Name</column_label>
@@ -39,6 +39,7 @@
         <next_element/>
         <primary>false</primary>
         <read_only>false</read_only>
+        <read_only_option/>
         <read_roles/>
         <reference/>
         <reference_cascade_rule/>
@@ -59,7 +60,7 @@
         <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
         <sys_update_name>sys_dictionary_x_xarp_xactly_es_0_xactly_estimator_mapping_xactly_field_name</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2025-07-21 06:04:16</sys_updated_on>
+        <sys_updated_on>2026-11-05 14:49:05</sys_updated_on>
         <table_reference>false</table_reference>
         <text_index>false</text_index>
         <unique>false</unique>

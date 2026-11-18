@@ -13,6 +13,7 @@ var r={548:(e,t,a)=&gt;{a.r(t),a.d(t,{default:()=&gt;i});var r=a(810),o=a.n(r),n
 //# sourceMappingURL=/uxasset/externals/new-estimator-component/index.min.js.map.jsdbx</content>
         <content_meta>{"tectonicVersion":"27.4.5","imports":[{"kind":"import-statement","path":"/uxasset/externals/@servicenow/ui-core/index.jsdbx"},{"kind":"import-statement","path":"/uxasset/externals/@servicenow/ui-effect-http/index.jsdbx"},{"kind":"import-statement","path":"/uxasset/externals/@servicenow/ui-renderer-snabbdom/index.jsdbx"}],"exports":[]}</content_meta>
         <dependencies/>
+        <device_type/>
         <es_module>true</es_module>
         <is_attachment>false</is_attachment>
         <mime_type>application/javascript</mime_type>

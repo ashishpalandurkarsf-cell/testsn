@@ -18,6 +18,7 @@
         <interactions/>
         <interfaces/>
         <internal_event_mappings/>
+        <keyboard_shortcuts>{}</keyboard_shortcuts>
         <layout>{}</layout>
         <macroponent_dependencies/>
         <name>new-estimator-component_V11</name>
@@ -39,6 +40,7 @@
         "valueType": "string"
     }
 ]</props>
+        <required_sys_props/>
         <required_translations>[ ]</required_translations>
         <root_component display_value="xarp-new-estimator-component">813eed15e598a7720d35d16f93dd08ed</root_component>
         <root_component_config>{"table":"@context/table","sysId":"@context/sysId"}</root_component_config>

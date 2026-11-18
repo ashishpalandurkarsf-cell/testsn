@@ -18,6 +18,7 @@
         <interactions/>
         <interfaces/>
         <internal_event_mappings/>
+        <keyboard_shortcuts>{}</keyboard_shortcuts>
         <layout>{}</layout>
         <macroponent_dependencies/>
         <name>Incentive Earnings Estimator</name>
@@ -39,6 +40,7 @@
         "valueType": "string"
     }
 ]</props>
+        <required_sys_props/>
         <required_translations>[ ]</required_translations>
         <root_component display_value="xarp-incent-estimator-ux">34be4b021c2a91a754d38cf745bf5e2a</root_component>
         <root_component_config>{"table":"@context/table","sysId":"@context/sysId"}</root_component_config>
