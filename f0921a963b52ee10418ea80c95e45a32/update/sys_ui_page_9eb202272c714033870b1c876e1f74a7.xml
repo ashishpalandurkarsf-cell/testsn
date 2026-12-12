@@ -88,7 +88,7 @@ var XEM = (function () {
     }
 
     function busy(isBusy) {
-        var ids = ['xem_load_btn', 'xem_save_btn', 'xem_add_btn']
+        var ids = ['xem_load_btn', 'xem_save_btn', 'xem_add_btn', 'xem_footer_save_btn', 'xem_footer_add_btn']
         for (var i = 0; i < ids.length; i++) {
             var button = el(ids[i])
             if (button) {
@@ -429,6 +429,19 @@ var XEM = (function () {
         }
     }
 
+    function filterRows() {
+        var filterInput = el('xem_field_filter')
+        if (!filterInput) {
+            return
+        }
+        var q = trim(filterInput.value).toLowerCase()
+        var rows = document.querySelectorAll('#xem_rows tr')
+        for (var i = 0; i < rows.length; i++) {
+            var rowText = (rows[i].textContent || '').toLowerCase()
+            rows[i].style.display = !q || rowText.indexOf(q) !== -1 ? '' : 'none'
+        }
+    }
+
     function renderRows() {
         var body = el('xem_rows')
         if (!body) {
@@ -467,6 +480,7 @@ var XEM = (function () {
 
             body.appendChild(row)
         }
+        filterRows()
     }
 
     /** Only ever xactly_field_name + field_name. Annotations are never sent. */
@@ -760,6 +774,16 @@ var XEM = (function () {
         el('xem_save_btn').addEventListener('click', save)
         el('xem_add_btn').addEventListener('click', openModal)
 
+        if (el('xem_footer_save_btn')) {
+            el('xem_footer_save_btn').addEventListener('click', save)
+        }
+        if (el('xem_footer_add_btn')) {
+            el('xem_footer_add_btn').addEventListener('click', openModal)
+        }
+        if (el('xem_field_filter')) {
+            el('xem_field_filter').addEventListener('input', filterRows)
+        }
+
         el('xem_cf_cancel').addEventListener('click', closeModal)
         el('xem_cf_submit').addEventListener('click', submitModal)
         el('xem_modal_backdrop').addEventListener('click', function (event) {
@@ -820,536 +844,637 @@ var XEM = (function () {
         fetchTables: fetchTables,
         unwrap: unwrap,
     }
-})()
-]]></client_script>
+})()]]></client_script>
         <description>Maps Xactly fields to columns of a ServiceNow object for a named map, backed by the Xactly Estimator Mapping API.</description>
         <direct>false</direct>
         <endpoint>x_xarp_xactly_es_0_field_mapping.do</endpoint>
-        <html><![CDATA[<?xml version="1.0" encoding="utf-8"?>
-<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null">
-  <style>/* Horizon Design System tokens. Light and dark themes are handled by the token values. */
-.xem,
-.xem * {
-  box-sizing: border-box;
-}
-
-.xem {
-  /*
-   * Component-scoped alias layer. Horizon's static font-size rungs are
-   * sm 0.75rem / md 1rem / lg 1.25rem / xl 1.5rem, which is sized for dense
-   * platform forms and reads small on a large monitor. Every size below is
-   * derived from those tokens multiplied by one knob, --xem-scale, so theme
-   * and instance density changes still propagate. Raise --xem-scale to make
-   * the whole page bigger; nothing else needs touching.
-   */
-  --xem-scale: 1.35;
-
-  --xem-font-size_body: calc(var(--now-static-font-size--md, 1rem) * var(--xem-scale));
-  --xem-font-size_secondary: calc(var(--now-static-font-size--md, 1rem) * 0.875 * var(--xem-scale));
-  --xem-font-size_card-header: calc(var(--now-static-font-size--lg, 1.25rem) * var(--xem-scale));
-  --xem-font-size_modal-title: calc(var(--now-static-font-size--xl, 1.5rem) * var(--xem-scale));
-  --xem-font-size_heading-page: calc(var(--now-static-font-size--xl, 1.5rem) * 1.3 * var(--xem-scale));
-  --xem-line-height_body: calc(var(--now-static-line-height, 1.25) * 1.2);
-
-  /* Control block size tracks the text size so taller type never clips. */
-  --xem-control_block-size: calc(var(--xem-font-size_body) * 2.4);
-
-  font-family: var(--now-font-family, Lato, Arial, sans-serif);
-  font-size: var(--xem-font-size_body);
-  line-height: var(--xem-line-height_body);
-  color: rgb(var(--now-color_text--primary, 16, 23, 26));
-  background-color: rgb(var(--now-color_background--primary, 255, 255, 255));
-  padding: var(--now-static-space--xxl, 2rem);
-  display: flex;
-  flex-direction: column;
-  gap: var(--now-static-space--xxl, 2rem);
-  width: 100%;
-}
-
-/* Native [hidden] must beat the display rules used by the modal and inline inputs. */
-.xem [hidden] {
-  display: none !important;
-}
-
-.xem h1 {
-  margin: 0;
-  font-size: var(--xem-font-size_heading-page);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-  color: rgb(var(--now-color_text--primary, 16, 23, 26));
-}
-
-.xem p.xem-subtitle {
-  margin: var(--now-static-space--sm, 0.5rem) 0 0 0;
-  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-  font-size: var(--xem-font-size_body);
-  max-width: 70ch;
-}
-
-.xem-card {
-  background-color: rgb(var(--now-container--color, 255, 255, 255));
-  border: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
-  border-radius: var(--now-container-card--border-radius, 8px);
-  box-shadow: var(--now-static-drop-shadow--sm);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.xem-card__header {
-  padding: var(--now-static-space--lg, 1rem) var(--now-static-space--xl, 1.5rem);
-  border-bottom: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
-  font-size: var(--xem-font-size_card-header);
-  font-weight: 600;
-}
-
-.xem-card__body {
-  padding: var(--now-static-space--xl, 1.5rem);
-  display: flex;
-  flex-direction: column;
-  gap: var(--now-static-space--lg, 1rem);
-}
-
-.xem-form {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--now-static-space--lg, 1rem);
-  margin: 0;
-  padding: 0;
-  border: none;
-}
-
-.xem-field {
-  display: flex;
-  flex-direction: column;
-}
-
-.xem-label {
-  font-weight: var(--now-form-control_label--primary--font-weight, 600);
-  color: rgb(var(--now-form-control_label--primary--color, 16, 23, 26));
-  margin-bottom: var(--now-static-space--sm, 0.5rem);
-  font-size: var(--xem-font-size_body);
-}
-
-.xem-hint {
-  margin: var(--now-static-space--sm, 0.5rem) 0 0 0;
-  font-size: var(--xem-font-size_secondary);
-  line-height: var(--xem-line-height_body);
-  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-}
-
-.xem input[type="text"],
-.xem select {
-  font-family: inherit;
-  font-size: var(--xem-font-size_body);
-  width: 100%;
-  height: var(--xem-control_block-size);
-  padding: 0 var(--now-static-space--lg, 1rem);
-  margin: 0;
-  border: 1px solid rgb(var(--now-form-control-input--primary--border-color, 115, 127, 132));
-  border-radius: var(--now-form-control-input--primary--border-radius, 2px);
-  background-color: rgb(var(--now-input--background-color, 255, 255, 255));
-  color: rgb(var(--now-color_text--primary, 16, 23, 26));
-}
-
-.xem input[type="text"]:focus-visible,
-.xem select:focus-visible {
-  outline: none;
-  border-color: rgb(var(--now-form-control-input--primary--border-color--focus, 53, 147, 37));
-  box-shadow: inset 0 0 0 1px rgb(var(--now-form-control_focus-ring--primary--color, 53, 147, 37));
-}
-
-.xem input[type="text"]:disabled,
-.xem select:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-/* Map name select plus the revealed "new map name" input. */
-.xem-combo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--now-static-space--sm, 0.5rem);
-  align-items: center;
-}
-
-.xem-combo > select,
-.xem-combo > input[type="text"] {
-  flex: 1 1 10rem;
-  min-width: 0;
-}
-
-.xem-req {
-  color: rgb(var(--now-color_text--critical, 182, 29, 44));
-}
-
-.xem-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--now-static-space--sm, 0.5rem);
-  align-items: center;
-}
-
-.xem-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--now-static-space--sm, 0.5rem);
-  min-block-size: var(--xem-control_block-size);
-  padding-inline: calc(var(--xem-font-size_body) * 1.25);
-  margin: 0;
-  border: 1px solid transparent;
-  border-radius: var(--now-actionable--border-radius, 6px);
-  font-family: inherit;
-  font-size: var(--xem-font-size_body);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 100ms linear;
-}
-
-.xem-btn--primary {
-  background-color: rgb(var(--now-actionable--primary--background-color, 0, 128, 163));
-  color: rgb(var(--now-actionable_label--primary--color, 255, 255, 255));
-  border-color: rgb(var(--now-actionable--primary--border-color, 0, 128, 163));
-}
-
-.xem-btn--primary:hover {
-  background-color: rgb(var(--now-actionable--primary--background-color--hover, 0, 138, 173));
-}
-
-.xem-btn--secondary {
-  background-color: rgba(
-    var(--now-actionable--secondary--background-color, 0, 113, 143),
-    var(--now-actionable--background-color-alpha, 0)
-  );
-  color: rgb(var(--now-actionable_label--secondary--color, 0, 113, 143));
-  border-color: rgb(var(--now-actionable--secondary--border-color, 0, 113, 143));
-}
-
-.xem-btn--secondary:hover {
-  background-color: rgba(
-    var(--now-actionable--secondary--background-color--hover, 0, 76, 97),
-    var(--now-actionable--background-color-alpha--hover, 0.08)
-  );
-}
-
-.xem-btn:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px rgb(var(--now-color_focus-ring_shadow, 53, 147, 37));
-}
-
-.xem-btn:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.xem-alert {
-  padding: var(--now-static-space--lg, 1rem) var(--now-static-space--xl, 1.5rem);
-  border-radius: var(--now-container--border-radius, 8px);
-  border: 1px solid transparent;
-  font-size: var(--xem-font-size_body);
-  line-height: var(--xem-line-height_body);
-}
-
-.xem-alert--info {
-  background-color: rgb(var(--now-alert--info--background-color, 214, 232, 240));
-  border-color: rgb(var(--now-alert--info--border-color, 151, 196, 214));
-  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
-}
-
-.xem-alert--warning {
-  background-color: rgb(var(--now-alert--warning--background-color, 239, 224, 176));
-  border-color: rgb(var(--now-alert--warning--border-color, 221, 182, 101));
-  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
-}
-
-.xem-alert--positive {
-  background-color: rgb(var(--now-alert--positive--background-color, 203, 230, 195));
-  border-color: rgb(var(--now-alert--positive--border-color, 147, 198, 131));
-  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
-}
-
-.xem-alert--critical {
-  background-color: rgb(var(--now-alert--critical--background-color, 250, 205, 210));
-  border-color: rgb(var(--now-alert--critical--border-color, 240, 142, 153));
-  color: rgb(var(--now-alert--color, var(--now-messaging_label--primary--color, var(--now-color_text--primary, 16, 23, 26))));
-}
-
-.xem-table {
-  width: 100%;
-  border-collapse: collapse;
-  border: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
-  border-radius: var(--now-container--border-radius, 8px);
-}
-
-.xem-table caption {
-  text-align: left;
-  padding: 0 0 var(--now-static-space--sm, 0.5rem) 0;
-  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-  font-size: var(--xem-font-size_secondary);
-}
-
-.xem-table th,
-.xem-table td {
-  padding: var(--now-static-space--lg, 1rem) var(--now-static-space--lg, 1rem);
-  border-bottom: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
-  text-align: left;
-  vertical-align: middle;
-  font-size: var(--xem-font-size_body);
-}
-
-.xem-table thead {
-  background-color: rgb(var(--now-color_background--tertiary, 226, 229, 231));
-  font-weight: 600;
-}
-
-.xem-table tbody tr {
-  background-color: rgb(var(--now-color_background--primary, 255, 255, 255));
-}
-
-.xem-table tbody tr.xem-row--mapped {
-  background-color: rgba(var(--now-color--primary-1, 0, 128, 163), var(--now-opacity--least, 0.1));
-}
-
-.xem-field-name {
-  font-weight: 600;
-  font-size: var(--xem-font-size_body);
-  font-family: var(--now-font-family, Lato, Arial, sans-serif);
-}
-
-/* Session-only annotations rendered under the technical field name. */
-.xem-field-name__technical {
-  font-weight: 600;
-  font-size: var(--xem-font-size_body);
-}
-
-.xem-field-name__label {
-  margin-top: var(--now-static-space--xs, 0.25rem);
-  font-weight: 400;
-  font-size: var(--xem-font-size_secondary);
-  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-}
-
-.xem-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--now-static-space--xs, 0.25rem);
-  margin-top: var(--now-static-space--xs, 0.25rem);
-}
-
-.xem-chip {
-  display: inline-block;
-  padding: var(--now-static-space--xxs, 0.125rem) var(--now-static-space--sm, 0.5rem);
-  border-radius: var(--now-static-border-radius--lg, 0.5rem);
-  font-size: var(--xem-font-size_secondary);
-  line-height: 1.6;
-  font-weight: 400;
-  background-color: rgb(var(--now-color_background--tertiary, 226, 229, 231));
-  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-  border: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
-  white-space: nowrap;
-}
-
-.xem-badge {
-  display: inline-block;
-  padding: var(--now-static-space--xxs, 0.125rem) var(--now-static-space--sm, 0.5rem);
-  border-radius: var(--now-static-border-radius--lg, 0.5rem);
-  font-size: var(--xem-font-size_secondary);
-  line-height: 1.6;
-  font-weight: 600;
-  border: 1px solid transparent;
-  white-space: nowrap;
-}
-
-.xem-badge--mapped {
-  background-color: rgb(var(--now-indicator--primary_positive--background-color, 62, 134, 0));
-  color: rgb(var(--now-indicator_label--primary_positive--color, 255, 255, 255));
-  border-color: rgb(var(--now-indicator--primary_positive--border-color, 48, 103, 0));
-}
-
-.xem-badge--unmapped {
-  background-color: rgba(var(--now-color_background--tertiary, 226, 229, 231), 1);
-  color: rgb(var(--now-color_text--secondary, 75, 85, 89));
-  border-color: rgb(var(--now-container--border-color, 207, 213, 215));
-}
-
-/* Modal dialog + backdrop. */
-.xem-modal {
-  position: fixed;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--now-static-space--lg, 1rem);
-  background-color: rgba(var(--now-color--neutral-18, 16, 23, 26), var(--now-opacity--more, 0.6));
-  z-index: 1000;
-}
-
-.xem-modal__dialog {
-  width: 100%;
-  max-width: 46rem;
-  max-height: 90vh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--now-static-space--lg, 1rem);
-  padding: var(--now-static-space--xl, 1.5rem);
-  background-color: rgb(var(--now-container--color, 255, 255, 255));
-  color: rgb(var(--now-color_text--primary, 16, 23, 26));
-  border: 1px solid rgb(var(--now-container-card--border-color, 207, 213, 215));
-  border-radius: var(--now-container-card--border-radius, 8px);
-  box-shadow: var(--now-static-drop-shadow--lg, 0 8px 24px rgba(0, 0, 0, 0.25));
-}
-
-.xem-modal__title {
-  margin: 0;
-  font-size: var(--xem-font-size_modal-title);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.xem-modal__body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--now-static-space--lg, 1rem);
-}
-
-.xem-modal__note {
-  margin: 0;
-  padding: var(--now-static-space--md, 0.75rem) var(--now-static-space--lg, 1rem);
-  border-radius: var(--now-container--border-radius, 8px);
-  background-color: rgb(var(--now-color_background--secondary, 243, 245, 246));
-  border: 1px solid rgb(var(--now-container--border-color, 207, 213, 215));
-}
-
-.xem-modal__footer {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--now-static-space--sm, 0.5rem);
-}
-
-.xem-sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
-}
-
-@media (max-width: 768px) {
-  .xem-form {
-    grid-template-columns: 1fr;
-  }
-}</style>
-  <main class="xem" id="xem_root">
-    <header>
-      <h1>Xactly Estimator field mapping</h1>
-      <p class="xem-subtitle">Map each Xactly field to a column on the chosen ServiceNow object. One row per Xactly field.</p>
-    </header>
-    <div id="xem_status" class="xem-alert xem-alert--info" role="status" aria-live="polite" hidden="hidden"></div>
-    <section class="xem-card" aria-labelledby="xem_scope_heading">
-      <div class="xem-card__header" id="xem_scope_heading">Mapping scope</div>
-      <div class="xem-card__body">
-        <div class="xem-form">
-          <div class="xem-field">
-            <label class="xem-label" for="xem_map_name">Map name</label>
-            <div class="xem-combo">
-              <select id="xem_map_name" name="map_name" aria-describedby="xem_map_name_hint"></select>
-              <input type="text" id="xem_map_name_new" name="map_name_new" maxlength="25" autocomplete="off" placeholder="New map name" aria-label="New map name" aria-describedby="xem_map_name_hint" hidden="hidden"></input>
-            </div>
-            <p class="xem-hint" id="xem_map_name_hint">Pick a stored map, or choose "+ New map name..." to type a new one (25 characters max).</p>
-          </div>
-          <div class="xem-field">
-            <label class="xem-label" for="xem_object_name">Object (table)</label>
-            <input type="text" id="xem_object_name" name="object_name" list="xem_object_name_options" autocomplete="off" aria-describedby="xem_object_name_hint"></input>
-            <datalist id="xem_object_name_options"></datalist>
-            <p class="xem-hint" id="xem_object_name_hint">Any table on the instance can be mapped. Start typing to search by name or label, or type a table name directly, then press Enter to load its columns.</p>
-            <p class="xem-sr-only" id="xem_object_search_status" role="status" aria-live="polite"></p>
-          </div>
-        </div>
-        <div class="xem-actions">
-          <button type="button" class="xem-btn xem-btn--secondary" id="xem_load_btn">Load mappings</button>
-          <button type="button" class="xem-btn xem-btn--secondary" id="xem_add_btn">Add custom field</button>
-          <button type="button" class="xem-btn xem-btn--primary" id="xem_save_btn">Save mappings</button>
-        </div>
-      </div>
-    </section>
-    <section class="xem-card" aria-labelledby="xem_rows_heading">
-      <div class="xem-card__header" id="xem_rows_heading">Field mappings</div>
-      <div class="xem-card__body">
-        <div id="xem_object_warning" class="xem-alert xem-alert--warning" role="status" aria-live="polite" hidden="hidden"></div>
-        <table class="xem-table" id="xem_table">
-          <caption class="xem-sr-only">Xactly field to ServiceNow field mapping</caption>
-          <thead>
-            <tr>
-              <th scope="col">Xactly field</th>
-              <th scope="col">ServiceNow field</th>
-              <th scope="col">Status</th>
-            </tr>
-          </thead>
-          <tbody id="xem_rows"></tbody>
-        </table>
-      </div>
-    </section>
-    <div class="xem-modal" id="xem_modal_backdrop" hidden="hidden" aria-hidden="true">
-      <div class="xem-modal__dialog" id="xem_modal" role="dialog" aria-modal="true" aria-labelledby="xem_modal_title">
-        <h2 class="xem-modal__title" id="xem_modal_title">Add custom external field</h2>
-        <div class="xem-modal__body">
-          <p class="xem-hint xem-modal__note" id="xem_modal_note">Label, data type and sample value are shown for this session only - the mapping table stores field names only.</p>
-          <div id="xem_modal_error" class="xem-alert xem-alert--critical" role="alert" hidden="hidden"></div>
-          <div class="xem-field">
-            <label class="xem-label" for="xem_cf_name">Technical name
-              <span class="xem-req" aria-hidden="true">*</span>
-            </label>
-            <input type="text" id="xem_cf_name" name="cf_name" autocomplete="off" required="required" aria-required="true" aria-describedby="xem_cf_name_hint"></input>
-            <p class="xem-hint" id="xem_cf_name_hint">Required. Stored as xactly_field_name. Must not duplicate an existing row.</p>
-          </div>
-          <div class="xem-field">
-            <label class="xem-label" for="xem_cf_label">Label</label>
-            <input type="text" id="xem_cf_label" name="cf_label" autocomplete="off" aria-describedby="xem_modal_note"></input>
-          </div>
-          <div class="xem-field">
-            <label class="xem-label" for="xem_cf_type">Data type</label>
-            <select id="xem_cf_type" name="cf_type" aria-describedby="xem_modal_note">
-              <option value="String">String</option>
-              <option value="Integer">Integer</option>
-              <option value="Decimal">Decimal</option>
-              <option value="Boolean">Boolean</option>
-              <option value="Date">Date</option>
-              <option value="Date/Time">Date/Time</option>
-              <option value="Reference">Reference</option>
-            </select>
-          </div>
-          <div class="xem-field">
-            <label class="xem-label" for="xem_cf_sample">Sample value</label>
-            <input type="text" id="xem_cf_sample" name="cf_sample" autocomplete="off" aria-describedby="xem_modal_note"></input>
-          </div>
-        </div>
-        <div class="xem-modal__footer">
-          <button type="button" class="xem-btn xem-btn--secondary" id="xem_cf_cancel">Cancel</button>
-          <button type="button" class="xem-btn xem-btn--primary" id="xem_cf_submit">Add field</button>
-        </div>
-      </div>
-    </div>
-  </main>
-</j:jelly>]]></html>
+        <html>&lt;?xml version="1.0" encoding="utf-8"?&gt;&#13;
+&lt;j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null"&gt;&#13;
+  &lt;style&gt;&#13;
+  /* &lt;![CDATA[ */&#13;
+.xem,&#13;
+.xem * {&#13;
+  box-sizing: border-box;&#13;
+}&#13;
+&#13;
+.xem {&#13;
+  --xem-scale: 1.05;&#13;
+&#13;
+  --xem-font-size_body: calc(var(--now-static-font-size--md, 0.875rem) * var(--xem-scale));&#13;
+  --xem-font-size_secondary: calc(var(--now-static-font-size--md, 0.8125rem) * 0.92 * var(--xem-scale));&#13;
+  --xem-font-size_card-header: calc(var(--now-static-font-size--lg, 1.05rem) * var(--xem-scale));&#13;
+  --xem-font-size_modal-title: calc(var(--now-static-font-size--xl, 1.25rem) * var(--xem-scale));&#13;
+  --xem-font-size_heading-page: calc(var(--now-static-font-size--xl, 1.45rem) * 1.15 * var(--xem-scale));&#13;
+  --xem-line-height_body: 1.45;&#13;
+&#13;
+  --xem-control_block-size: 38px;&#13;
+  --xem-brand: rgb(var(--now-actionable--primary--background-color, 26, 102, 255));&#13;
+  --xem-brand-hover: rgb(var(--now-actionable--primary--background-color--hover, 0, 76, 230));&#13;
+  --xem-border: rgb(var(--now-container-card--border-color, 216, 222, 228));&#13;
+  --xem-surface: rgb(var(--now-container--color, 255, 255, 255));&#13;
+  --xem-bg-subtle: rgb(var(--now-color_background--secondary, 245, 247, 250));&#13;
+&#13;
+  font-family: var(--now-font-family, "Lato", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  line-height: var(--xem-line-height_body);&#13;
+  color: rgb(var(--now-color_text--primary, 24, 32, 38));&#13;
+  background-color: var(--xem-bg-subtle);&#13;
+  padding: 28px 36px 48px;&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+  gap: 20px;&#13;
+  width: 100%;&#13;
+  min-height: 100vh;&#13;
+}&#13;
+&#13;
+.xem-container {&#13;
+  width: 100%;&#13;
+  max-width: 1280px;&#13;
+  margin: 0 auto;&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+  gap: 20px;&#13;
+}&#13;
+&#13;
+.xem [hidden] {&#13;
+  display: none !important;&#13;
+}&#13;
+&#13;
+.xem-page-header {&#13;
+  display: flex;&#13;
+  flex-wrap: wrap;&#13;
+  justify-content: space-between;&#13;
+  align-items: flex-end;&#13;
+  gap: 12px;&#13;
+  padding-bottom: 4px;&#13;
+}&#13;
+&#13;
+.xem h1 {&#13;
+  margin: 0;&#13;
+  font-size: var(--xem-font-size_heading-page);&#13;
+  font-weight: 700;&#13;
+  letter-spacing: -0.015em;&#13;
+  color: rgb(var(--now-color_text--primary, 24, 32, 38));&#13;
+}&#13;
+&#13;
+.xem p.xem-subtitle {&#13;
+  margin: 4px 0 0 0;&#13;
+  color: rgb(var(--now-color_text--secondary, 92, 107, 119));&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  max-width: none;&#13;
+}&#13;
+&#13;
+.xem-card {&#13;
+  background-color: var(--xem-surface);&#13;
+  border: 1px solid var(--xem-border);&#13;
+  border-radius: 10px;&#13;
+  box-shadow: 0 1px 3px rgba(16, 24, 40, 0.05), 0 1px 2px rgba(16, 24, 40, 0.03);&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+  overflow: hidden;&#13;
+}&#13;
+&#13;
+.xem-card__header {&#13;
+  padding: 14px 24px;&#13;
+  border-bottom: 1px solid #eaedf1;&#13;
+  background-color: #fbfcfd;&#13;
+  font-size: var(--xem-font-size_card-header);&#13;
+  font-weight: 700;&#13;
+  display: flex;&#13;
+  flex-wrap: wrap;&#13;
+  justify-content: space-between;&#13;
+  align-items: center;&#13;
+  gap: 12px;&#13;
+}&#13;
+&#13;
+.xem-card__body {&#13;
+  padding: 20px 24px;&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+  gap: 18px;&#13;
+}&#13;
+&#13;
+.xem-card__footer {&#13;
+  padding: 14px 24px;&#13;
+  border-top: 1px solid #eaedf1;&#13;
+  background-color: #fbfcfd;&#13;
+  display: flex;&#13;
+  justify-content: flex-end;&#13;
+  align-items: center;&#13;
+  gap: 10px;&#13;
+}&#13;
+&#13;
+.xem-form {&#13;
+  display: grid;&#13;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));&#13;
+  gap: 20px;&#13;
+  margin: 0;&#13;
+  padding: 0;&#13;
+  border: none;&#13;
+}&#13;
+&#13;
+.xem-field {&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+}&#13;
+&#13;
+.xem-label {&#13;
+  font-weight: 600;&#13;
+  color: rgb(var(--now-form-control_label--primary--color, 24, 32, 38));&#13;
+  margin-bottom: 6px;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+}&#13;
+&#13;
+.xem-hint {&#13;
+  margin: 6px 0 0 0;&#13;
+  font-size: var(--xem-font-size_secondary);&#13;
+  line-height: 1.4;&#13;
+  color: rgb(var(--now-color_text--secondary, 92, 107, 119));&#13;
+}&#13;
+&#13;
+.xem input[type="text"],&#13;
+.xem select {&#13;
+  font-family: inherit;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  width: 100%;&#13;
+  height: var(--xem-control_block-size);&#13;
+  padding: 0 12px;&#13;
+  margin: 0;&#13;
+  border: 1px solid rgb(var(--now-form-control-input--primary--border-color, 197, 206, 214));&#13;
+  border-radius: 6px;&#13;
+  background-color: rgb(var(--now-input--background-color, 255, 255, 255));&#13;
+  color: rgb(var(--now-color_text--primary, 24, 32, 38));&#13;
+  transition: border-color 120ms ease, box-shadow 120ms ease;&#13;
+}&#13;
+&#13;
+.xem input[type="text"]:hover:not(:disabled),&#13;
+.xem select:hover:not(:disabled) {&#13;
+  border-color: #9aa7b4;&#13;
+}&#13;
+&#13;
+.xem input[type="text"]:focus-visible,&#13;
+.xem select:focus-visible {&#13;
+  outline: none;&#13;
+  border-color: var(--xem-brand);&#13;
+  box-shadow: 0 0 0 3px rgba(26, 102, 255, 0.16);&#13;
+}&#13;
+&#13;
+.xem input[type="text"]:disabled,&#13;
+.xem select:disabled {&#13;
+  opacity: 0.6;&#13;
+  background-color: #f4f6f9;&#13;
+  cursor: not-allowed;&#13;
+}&#13;
+&#13;
+.xem-combo {&#13;
+  display: flex;&#13;
+  flex-wrap: wrap;&#13;
+  gap: 8px;&#13;
+  align-items: center;&#13;
+}&#13;
+&#13;
+.xem-combo &gt; select,&#13;
+.xem-combo &gt; input[type="text"] {&#13;
+  flex: 1 1 10rem;&#13;
+  min-width: 0;&#13;
+}&#13;
+&#13;
+.xem-req {&#13;
+  color: rgb(var(--now-color_text--critical, 217, 45, 32));&#13;
+}&#13;
+&#13;
+.xem-actions {&#13;
+  display: flex;&#13;
+  flex-wrap: wrap;&#13;
+  gap: 10px;&#13;
+  align-items: center;&#13;
+  padding-top: 4px;&#13;
+}&#13;
+&#13;
+.xem-btn {&#13;
+  display: inline-flex;&#13;
+  align-items: center;&#13;
+  justify-content: center;&#13;
+  gap: 6px;&#13;
+  height: var(--xem-control_block-size);&#13;
+  padding: 0 16px;&#13;
+  margin: 0;&#13;
+  border: 1px solid transparent;&#13;
+  border-radius: 6px;&#13;
+  font-family: inherit;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  font-weight: 600;&#13;
+  cursor: pointer;&#13;
+  transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease;&#13;
+}&#13;
+&#13;
+.xem-btn--primary {&#13;
+  background-color: var(--xem-brand);&#13;
+  color: #ffffff;&#13;
+  border-color: var(--xem-brand);&#13;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);&#13;
+}&#13;
+&#13;
+.xem-btn--primary:hover:not(:disabled) {&#13;
+  background-color: var(--xem-brand-hover);&#13;
+  border-color: var(--xem-brand-hover);&#13;
+}&#13;
+&#13;
+.xem-btn--secondary {&#13;
+  background-color: #ffffff;&#13;
+  color: rgb(var(--now-color_text--primary, 24, 32, 38));&#13;
+  border-color: #c5ced6;&#13;
+}&#13;
+&#13;
+.xem-btn--secondary:hover:not(:disabled) {&#13;
+  background-color: #f4f6f9;&#13;
+  border-color: #9aa7b4;&#13;
+}&#13;
+&#13;
+.xem-btn:focus-visible {&#13;
+  outline: none;&#13;
+  box-shadow: 0 0 0 3px rgba(26, 102, 255, 0.25);&#13;
+}&#13;
+&#13;
+.xem-btn:disabled {&#13;
+  opacity: 0.45;&#13;
+  cursor: not-allowed;&#13;
+}&#13;
+&#13;
+.xem-alert {&#13;
+  padding: 12px 16px;&#13;
+  border-radius: 8px;&#13;
+  border: 1px solid transparent;&#13;
+  border-left-width: 4px;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  line-height: 1.45;&#13;
+  font-weight: 500;&#13;
+}&#13;
+&#13;
+.xem-alert--info {&#13;
+  background-color: #f0f6ff;&#13;
+  border-color: #c2dbff;&#13;
+  border-left-color: var(--xem-brand);&#13;
+  color: #0f3d99;&#13;
+}&#13;
+&#13;
+.xem-alert--warning {&#13;
+  background-color: #fffbeb;&#13;
+  border-color: #fde68a;&#13;
+  border-left-color: #d97706;&#13;
+  color: #92400e;&#13;
+}&#13;
+&#13;
+.xem-alert--positive {&#13;
+  background-color: #ecfdf3;&#13;
+  border-color: #abefc6;&#13;
+  border-left-color: #079455;&#13;
+  color: #065f46;&#13;
+}&#13;
+&#13;
+.xem-alert--critical {&#13;
+  background-color: #fef3f2;&#13;
+  border-color: #fecdca;&#13;
+  border-left-color: #d92d20;&#13;
+  color: #912018;&#13;
+}&#13;
+&#13;
+.xem-filter-input {&#13;
+  max-width: 280px;&#13;
+  height: 34px !important;&#13;
+  font-size: 13px !important;&#13;
+}&#13;
+&#13;
+.xem-table-wrap {&#13;
+  width: 100%;&#13;
+  overflow-x: auto;&#13;
+  border: 1px solid var(--xem-border);&#13;
+  border-radius: 8px;&#13;
+}&#13;
+&#13;
+.xem-table {&#13;
+  width: 100%;&#13;
+  border-collapse: collapse;&#13;
+}&#13;
+&#13;
+.xem-table caption {&#13;
+  text-align: left;&#13;
+  padding: 0 0 8px 0;&#13;
+  color: rgb(var(--now-color_text--secondary, 92, 107, 119));&#13;
+  font-size: var(--xem-font-size_secondary);&#13;
+}&#13;
+&#13;
+.xem-table th,&#13;
+.xem-table td {&#13;
+  padding: 12px 16px;&#13;
+  border-bottom: 1px solid #eaedf1;&#13;
+  text-align: left;&#13;
+  vertical-align: middle;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+}&#13;
+&#13;
+.xem-table tbody tr:last-child td {&#13;
+  border-bottom: none;&#13;
+}&#13;
+&#13;
+.xem-table thead {&#13;
+  background-color: #f8fafc;&#13;
+}&#13;
+&#13;
+.xem-table thead th {&#13;
+  font-size: 11.5px;&#13;
+  font-weight: 700;&#13;
+  text-transform: uppercase;&#13;
+  letter-spacing: 0.05em;&#13;
+  color: #5c6b77;&#13;
+  border-bottom: 1px solid var(--xem-border);&#13;
+}&#13;
+&#13;
+.xem-table tbody tr {&#13;
+  background-color: #ffffff;&#13;
+  transition: background-color 100ms ease;&#13;
+}&#13;
+&#13;
+.xem-table tbody tr:hover {&#13;
+  background-color: #f8fafc;&#13;
+}&#13;
+&#13;
+.xem-table tbody tr.xem-row--mapped {&#13;
+  background-color: #f5f9ff;&#13;
+}&#13;
+&#13;
+.xem-table tbody tr.xem-row--mapped:hover {&#13;
+  background-color: #ebf3ff;&#13;
+}&#13;
+&#13;
+.xem-table td select {&#13;
+  max-width: 480px;&#13;
+}&#13;
+&#13;
+.xem-field-name {&#13;
+  font-weight: 600;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;&#13;
+  color: #182026;&#13;
+}&#13;
+&#13;
+.xem-field-name__technical {&#13;
+  font-weight: 600;&#13;
+  font-size: var(--xem-font-size_body);&#13;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;&#13;
+}&#13;
+&#13;
+.xem-field-name__label {&#13;
+  margin-top: 2px;&#13;
+  font-weight: 400;&#13;
+  font-family: inherit;&#13;
+  font-size: var(--xem-font-size_secondary);&#13;
+  color: rgb(var(--now-color_text--secondary, 92, 107, 119));&#13;
+}&#13;
+&#13;
+.xem-chips {&#13;
+  display: flex;&#13;
+  flex-wrap: wrap;&#13;
+  gap: 4px;&#13;
+  margin-top: 4px;&#13;
+}&#13;
+&#13;
+.xem-chip {&#13;
+  display: inline-block;&#13;
+  padding: 1px 8px;&#13;
+  border-radius: 999px;&#13;
+  font-size: 11.5px;&#13;
+  line-height: 1.5;&#13;
+  font-weight: 500;&#13;
+  background-color: #f1f5f9;&#13;
+  color: #475569;&#13;
+  border: 1px solid #cbd5e1;&#13;
+  white-space: nowrap;&#13;
+}&#13;
+&#13;
+.xem-badge {&#13;
+  display: inline-flex;&#13;
+  align-items: center;&#13;
+  padding: 3px 10px;&#13;
+  border-radius: 999px;&#13;
+  font-size: 12px;&#13;
+  line-height: 1.4;&#13;
+  font-weight: 600;&#13;
+  border: 1px solid transparent;&#13;
+  white-space: nowrap;&#13;
+}&#13;
+&#13;
+.xem-badge--mapped {&#13;
+  background-color: #e6f4ea;&#13;
+  color: #137333;&#13;
+  border-color: #ceead6;&#13;
+}&#13;
+&#13;
+.xem-badge--unmapped {&#13;
+  background-color: #f1f5f9;&#13;
+  color: #64748b;&#13;
+  border-color: #e2e8f0;&#13;
+}&#13;
+&#13;
+.xem-modal {&#13;
+  position: fixed;&#13;
+  inset: 0;&#13;
+  display: flex;&#13;
+  align-items: center;&#13;
+  justify-content: center;&#13;
+  padding: 16px;&#13;
+  background-color: rgba(15, 23, 42, 0.55);&#13;
+  backdrop-filter: blur(2px);&#13;
+  z-index: 1000;&#13;
+}&#13;
+&#13;
+.xem-modal__dialog {&#13;
+  width: 100%;&#13;
+  max-width: 34rem;&#13;
+  max-height: 90vh;&#13;
+  overflow-y: auto;&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+  gap: 16px;&#13;
+  padding: 24px;&#13;
+  background-color: #ffffff;&#13;
+  color: rgb(var(--now-color_text--primary, 24, 32, 38));&#13;
+  border: 1px solid var(--xem-border);&#13;
+  border-radius: 12px;&#13;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.12), 0 8px 10px -6px rgba(0, 0, 0, 0.08);&#13;
+}&#13;
+&#13;
+.xem-modal__title {&#13;
+  margin: 0;&#13;
+  font-size: var(--xem-font-size_modal-title);&#13;
+  font-weight: 700;&#13;
+  letter-spacing: -0.01em;&#13;
+}&#13;
+&#13;
+.xem-modal__body {&#13;
+  display: flex;&#13;
+  flex-direction: column;&#13;
+  gap: 14px;&#13;
+}&#13;
+&#13;
+.xem-modal__note {&#13;
+  margin: 0;&#13;
+  padding: 10px 14px;&#13;
+  border-radius: 6px;&#13;
+  background-color: #f8fafc;&#13;
+  border: 1px solid #e2e8f0;&#13;
+}&#13;
+&#13;
+.xem-modal__footer {&#13;
+  display: flex;&#13;
+  flex-wrap: wrap;&#13;
+  justify-content: flex-end;&#13;
+  gap: 10px;&#13;
+  padding-top: 8px;&#13;
+  border-top: 1px solid #eaedf1;&#13;
+}&#13;
+&#13;
+.xem-sr-only {&#13;
+  position: absolute;&#13;
+  width: 1px;&#13;
+  height: 1px;&#13;
+  padding: 0;&#13;
+  margin: -1px;&#13;
+  overflow: hidden;&#13;
+  clip: rect(0, 0, 0, 0);&#13;
+  white-space: nowrap;&#13;
+  border: 0;&#13;
+}&#13;
+&#13;
+@media (max-width: 768px) {&#13;
+  .xem {&#13;
+    padding: 16px;&#13;
+  }&#13;
+  .xem-form {&#13;
+    grid-template-columns: 1fr;&#13;
+  }&#13;
+  .xem-filter-input {&#13;
+    max-width: 100%;&#13;
+  }&#13;
+}&#13;
+  /* ]]&gt; */&#13;
+  &lt;/style&gt;&#13;
+  &lt;main class="xem" id="xem_root"&gt;&#13;
+    &lt;div class="xem-container"&gt;&#13;
+      &lt;header class="xem-page-header"&gt;&#13;
+        &lt;div&gt;&#13;
+          &lt;h1&gt;Xactly Estimator field mapping&lt;/h1&gt;&#13;
+          &lt;p class="xem-subtitle"&gt;Map each Xactly field to a column on the chosen ServiceNow object. One row per Xactly field.&lt;/p&gt;&#13;
+        &lt;/div&gt;&#13;
+      &lt;/header&gt;&#13;
+      &lt;div id="xem_status" class="xem-alert xem-alert--info" role="status" aria-live="polite" hidden="hidden"&gt;&lt;/div&gt;&#13;
+      &lt;section class="xem-card" aria-labelledby="xem_scope_heading"&gt;&#13;
+        &lt;div class="xem-card__header" id="xem_scope_heading"&gt;Mapping scope&lt;/div&gt;&#13;
+        &lt;div class="xem-card__body"&gt;&#13;
+          &lt;div class="xem-form"&gt;&#13;
+            &lt;div class="xem-field"&gt;&#13;
+              &lt;label class="xem-label" for="xem_map_name"&gt;Map name&lt;/label&gt;&#13;
+              &lt;div class="xem-combo"&gt;&#13;
+                &lt;select id="xem_map_name" name="map_name" aria-describedby="xem_map_name_hint"&gt;&lt;/select&gt;&#13;
+                &lt;input type="text" id="xem_map_name_new" name="map_name_new" maxlength="25" autocomplete="off" placeholder="New map name" aria-label="New map name" aria-describedby="xem_map_name_hint" hidden="hidden"&gt;&lt;/input&gt;&#13;
+              &lt;/div&gt;&#13;
+              &lt;p class="xem-hint" id="xem_map_name_hint"&gt;Pick a stored map, or choose "+ New map name..." to type a new one (25 characters max).&lt;/p&gt;&#13;
+            &lt;/div&gt;&#13;
+            &lt;div class="xem-field"&gt;&#13;
+              &lt;label class="xem-label" for="xem_object_name"&gt;Object (table)&lt;/label&gt;&#13;
+              &lt;input type="text" id="xem_object_name" name="object_name" list="xem_object_name_options" autocomplete="off" aria-describedby="xem_object_name_hint"&gt;&lt;/input&gt;&#13;
+              &lt;datalist id="xem_object_name_options"&gt;&lt;/datalist&gt;&#13;
+              &lt;p class="xem-hint" id="xem_object_name_hint"&gt;Any table on the instance can be mapped. Start typing to search by name or label, or type a table name directly, then press Enter to load its columns.&lt;/p&gt;&#13;
+              &lt;p class="xem-sr-only" id="xem_object_search_status" role="status" aria-live="polite"&gt;&lt;/p&gt;&#13;
+            &lt;/div&gt;&#13;
+          &lt;/div&gt;&#13;
+          &lt;div class="xem-actions"&gt;&#13;
+            &lt;button type="button" class="xem-btn xem-btn--secondary" id="xem_load_btn"&gt;Load mappings&lt;/button&gt;&#13;
+          &lt;/div&gt;&#13;
+        &lt;/div&gt;&#13;
+      &lt;/section&gt;&#13;
+      &lt;section class="xem-card" aria-labelledby="xem_rows_heading"&gt;&#13;
+        &lt;div class="xem-card__header"&gt;&#13;
+          &lt;span id="xem_rows_heading"&gt;Field mappings&lt;/span&gt;&#13;
+          &lt;input type="text" class="xem-filter-input" id="xem_field_filter" placeholder="Filter fields..." aria-label="Filter fields"&gt;&lt;/input&gt;&#13;
+        &lt;/div&gt;&#13;
+        &lt;div class="xem-card__body"&gt;&#13;
+          &lt;div id="xem_object_warning" class="xem-alert xem-alert--warning" role="status" aria-live="polite" hidden="hidden"&gt;&lt;/div&gt;&#13;
+          &lt;div class="xem-table-wrap"&gt;&#13;
+            &lt;table class="xem-table" id="xem_table"&gt;&#13;
+              &lt;caption class="xem-sr-only"&gt;Xactly field to ServiceNow field mapping&lt;/caption&gt;&#13;
+              &lt;thead&gt;&#13;
+                &lt;tr&gt;&#13;
+                  &lt;th scope="col" style="width: 28%;"&gt;Xactly field&lt;/th&gt;&#13;
+                  &lt;th scope="col" style="width: 54%;"&gt;ServiceNow field&lt;/th&gt;&#13;
+                  &lt;th scope="col" style="width: 18%;"&gt;Status&lt;/th&gt;&#13;
+                &lt;/tr&gt;&#13;
+              &lt;/thead&gt;&#13;
+              &lt;tbody id="xem_rows"&gt;&lt;/tbody&gt;&#13;
+            &lt;/table&gt;&#13;
+          &lt;/div&gt;&#13;
+        &lt;/div&gt;&#13;
+        &lt;div class="xem-card__footer"&gt;&#13;
+          &lt;button type="button" class="xem-btn xem-btn--secondary" id="xem_add_btn"&gt;Add custom field&lt;/button&gt;&#13;
+          &lt;button type="button" class="xem-btn xem-btn--primary" id="xem_save_btn"&gt;Save mappings&lt;/button&gt;&#13;
+        &lt;/div&gt;&#13;
+      &lt;/section&gt;&#13;
+    &lt;/div&gt;&#13;
+    &lt;div class="xem-modal" id="xem_modal_backdrop" hidden="hidden" aria-hidden="true"&gt;&#13;
+      &lt;div class="xem-modal__dialog" id="xem_modal" role="dialog" aria-modal="true" aria-labelledby="xem_modal_title"&gt;&#13;
+        &lt;h2 class="xem-modal__title" id="xem_modal_title"&gt;Add custom external field&lt;/h2&gt;&#13;
+        &lt;div class="xem-modal__body"&gt;&#13;
+          &lt;p class="xem-hint xem-modal__note" id="xem_modal_note"&gt;Label, data type and sample value are shown for this session only - the mapping table stores field names only.&lt;/p&gt;&#13;
+          &lt;div id="xem_modal_error" class="xem-alert xem-alert--critical" role="alert" hidden="hidden"&gt;&lt;/div&gt;&#13;
+          &lt;div class="xem-field"&gt;&#13;
+            &lt;label class="xem-label" for="xem_cf_name"&gt;Technical name&#13;
+              &lt;span class="xem-req" aria-hidden="true"&gt;*&lt;/span&gt;&#13;
+            &lt;/label&gt;&#13;
+            &lt;input type="text" id="xem_cf_name" name="cf_name" autocomplete="off" required="required" aria-required="true" aria-describedby="xem_cf_name_hint"&gt;&lt;/input&gt;&#13;
+            &lt;p class="xem-hint" id="xem_cf_name_hint"&gt;Required. Stored as xactly_field_name. Must not duplicate an existing row.&lt;/p&gt;&#13;
+          &lt;/div&gt;&#13;
+          &lt;div class="xem-field"&gt;&#13;
+            &lt;label class="xem-label" for="xem_cf_label"&gt;Label&lt;/label&gt;&#13;
+            &lt;input type="text" id="xem_cf_label" name="cf_label" autocomplete="off" aria-describedby="xem_modal_note"&gt;&lt;/input&gt;&#13;
+          &lt;/div&gt;&#13;
+          &lt;div class="xem-field"&gt;&#13;
+            &lt;label class="xem-label" for="xem_cf_type"&gt;Data type&lt;/label&gt;&#13;
+            &lt;select id="xem_cf_type" name="cf_type" aria-describedby="xem_modal_note"&gt;&#13;
+              &lt;option value="String"&gt;String&lt;/option&gt;&#13;
+              &lt;option value="Integer"&gt;Integer&lt;/option&gt;&#13;
+              &lt;option value="Decimal"&gt;Decimal&lt;/option&gt;&#13;
+              &lt;option value="Boolean"&gt;Boolean&lt;/option&gt;&#13;
+              &lt;option value="Date"&gt;Date&lt;/option&gt;&#13;
+              &lt;option value="Date/Time"&gt;Date/Time&lt;/option&gt;&#13;
+              &lt;option value="Reference"&gt;Reference&lt;/option&gt;&#13;
+            &lt;/select&gt;&#13;
+          &lt;/div&gt;&#13;
+          &lt;div class="xem-field"&gt;&#13;
+            &lt;label class="xem-label" for="xem_cf_sample"&gt;Sample value&lt;/label&gt;&#13;
+            &lt;input type="text" id="xem_cf_sample" name="cf_sample" autocomplete="off" aria-describedby="xem_modal_note"&gt;&lt;/input&gt;&#13;
+          &lt;/div&gt;&#13;
+        &lt;/div&gt;&#13;
+        &lt;div class="xem-modal__footer"&gt;&#13;
+          &lt;button type="button" class="xem-btn xem-btn--secondary" id="xem_cf_cancel"&gt;Cancel&lt;/button&gt;&#13;
+          &lt;button type="button" class="xem-btn xem-btn--primary" id="xem_cf_submit"&gt;Add field&lt;/button&gt;&#13;
+        &lt;/div&gt;&#13;
+      &lt;/div&gt;&#13;
+    &lt;/div&gt;&#13;
+  &lt;/main&gt;&#13;
+&lt;/j:jelly&gt;</html>
         <name>field_mapping</name>
         <processing_script/>
         <sys_class_name>sys_ui_page</sys_class_name>
         <sys_created_by>admin</sys_created_by>
         <sys_created_on>2026-11-17 07:22:17</sys_created_on>
         <sys_id>9eb202272c714033870b1c876e1f74a7</sys_id>
-        <sys_mod_count>0</sys_mod_count>
+        <sys_mod_count>5</sys_mod_count>
         <sys_name>field_mapping</sys_name>
         <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
         <sys_policy/>
         <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
         <sys_update_name>sys_ui_page_9eb202272c714033870b1c876e1f74a7</sys_update_name>
         <sys_updated_by>admin</sys_updated_by>
-        <sys_updated_on>2026-11-17 07:22:17</sys_updated_on>
+        <sys_updated_on>2026-11-19 04:40:57</sys_updated_on>
     </sys_ui_page>
 </record_update>
