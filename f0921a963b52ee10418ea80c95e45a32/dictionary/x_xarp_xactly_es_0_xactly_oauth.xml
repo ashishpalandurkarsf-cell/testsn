@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element db_object_id="56298b9f3bb2e690418ea80c95e45a07" label="Xactly Oauth" max_length="40" name="x_xarp_xactly_es_0_xactly_oauth" text_index="true" type="collection">
+        <element default="XactlyIntegration" display="true" label="Name" mandatory="true" max_length="255" name="name" type="string"/>
+        <element label="Refresh Token" max_length="500" name="refresh_token" type="password2"/>
+        <element label="Access Token" max_length="500" name="access_token" type="password2"/>
+        <element label="Redirect URI" max_length="500" name="redirect_uri" type="string"/>
+        <element label="API URL" max_length="500" name="api_url" type="string"/>
+    </element>
+</database>
