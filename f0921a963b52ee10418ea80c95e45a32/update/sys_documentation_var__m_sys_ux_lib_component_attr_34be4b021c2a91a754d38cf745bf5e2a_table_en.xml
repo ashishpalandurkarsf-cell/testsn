@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update>
+    <sys_documentation element="table" label="table" language="en" table="var__m_sys_ux_lib_component_attr_34be4b021c2a91a754d38cf745bf5e2a">
+        <sys_documentation action="INSERT_OR_UPDATE">
+            <element>table</element>
+            <help/>
+            <hint/>
+            <label>table</label>
+            <language>en</language>
+            <name>var__m_sys_ux_lib_component_attr_34be4b021c2a91a754d38cf745bf5e2a</name>
+            <plural>table</plural>
+            <sys_class_name>sys_documentation</sys_class_name>
+            <sys_created_by>ashish.pal</sys_created_by>
+            <sys_created_on>2026-06-01 11:00:40</sys_created_on>
+            <sys_mod_count>0</sys_mod_count>
+            <sys_name>table</sys_name>
+            <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+            <sys_policy/>
+            <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+            <sys_update_name>sys_documentation_var__m_sys_ux_lib_component_attr_34be4b021c2a91a754d38cf745bf5e2a_table_en</sys_update_name>
+            <sys_updated_by>ashish.pal</sys_updated_by>
+            <sys_updated_on>2026-06-01 11:00:40</sys_updated_on>
+            <url/>
+            <url_target/>
+        </sys_documentation>
+    </sys_documentation>
+</record_update>

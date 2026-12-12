@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_query_parameter">
+    <sys_ws_query_parameter action="INSERT_OR_UPDATE">
+        <example_value>sn_opty_mgmt_core_opportunity</example_value>
+        <name>object_name</name>
+        <required>false</required>
+        <short_description>Table whose columns are mapped. Defaults to sn_opty_mgmt_core_opportunity.</short_description>
+        <sys_class_name>sys_ws_query_parameter</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-11-17 07:22:17</sys_created_on>
+        <sys_id>cd60b8e1129342f28426f5bf55f42c3a</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>object_name</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ws_query_parameter_cd60b8e1129342f28426f5bf55f42c3a</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-17 07:22:17</sys_updated_on>
+        <web_service_definition display_value="Xactly Estimator Mapping API">f9518f62e3f149a88e87c0b65582c233</web_service_definition>
+    </sys_ws_query_parameter>
+</record_update>

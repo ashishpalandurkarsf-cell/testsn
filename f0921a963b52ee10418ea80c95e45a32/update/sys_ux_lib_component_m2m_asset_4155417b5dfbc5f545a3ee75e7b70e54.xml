@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ux_lib_component_m2m_asset">
+    <sys_ux_lib_component_m2m_asset action="INSERT_OR_UPDATE">
+        <asset display_value="xarp-incent-estimator-ux/index">e4e99c0352d4a10c3b7003e36ccaf297</asset>
+        <component display_value="xarp-incent-estimator-ux">34be4b021c2a91a754d38cf745bf5e2a</component>
+        <sys_class_name>sys_ux_lib_component_m2m_asset</sys_class_name>
+        <sys_created_by>ashish.pal</sys_created_by>
+        <sys_created_on>2026-06-01 11:00:46</sys_created_on>
+        <sys_id>4155417b5dfbc5f545a3ee75e7b70e54</sys_id>
+        <sys_mod_count>61</sys_mod_count>
+        <sys_name/>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy>read</sys_policy>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ux_lib_component_m2m_asset_4155417b5dfbc5f545a3ee75e7b70e54</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-06-09 11:32:52</sys_updated_on>
+    </sys_ux_lib_component_m2m_asset>
+</record_update>

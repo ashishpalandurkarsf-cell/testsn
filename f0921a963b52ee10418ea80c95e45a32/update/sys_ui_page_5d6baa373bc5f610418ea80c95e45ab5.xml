@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_xarp_xactly_es_0_Xactly Privacy Policy.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null">
+    
+    <style>
+        /* BASE STYLES */
+        .xactly-policy-container {
+            background-color: #12202b; /* 2) Set background color to dark theme */
+            padding: 20px;
+            min-height: 80vh; 
+        }
+
+        
+        .policy-header {
+            display: flex;
+            justify-content: flex-start; 
+            align-items: center; 
+            margin-bottom: 30px;
+        }
+
+        /* 4) Text Color: All standard text (p, h2) is white */
+        .xactly-policy-container, 
+        .xactly-policy-container p,
+        .xactly-policy-container h2 {
+            color: #FFFFFF !important;
+        }
+
+        /* 5) List Item Color: All list elements are orange */
+        .xactly-policy-container ul,
+        .xactly-policy-container li {
+            color: #FFA500 !important;
+        }
+
+        /* Styling for the email link */
+        .xactly-policy-container a {
+            color: #FFA500 !important;
+            text-decoration: none;
+        }
+    </style>
+
+    <div class="xactly-policy-container">
+        
+        <div class="policy-header">
+            <img src="x_xarp_xactly_es_0.XactlyImage.png" alt="Xactly Logo" style="width: 150px; height: auto; margin-right: 20px;"/>
+            
+            <h1 style="color: #FFA500 !important; font-size: 2em; font-weight: bold;">Xactly Estimator Privacy Policy</h1>
+        </div>
+
+        <hr style="border-top: 1px solid #FFFFFF;"/>
+
+        <p>This policy details how Xactly collects, uses, and protects your data within this application.</p>
+        
+        <h2>Data Collected:</h2>
+        
+        <p>We only collect data necessary for calculation of estimation:</p>
+        
+        <ul>
+            <li>Name, Username and Email (for user identification)</li>
+            <li>Record data, only for the fields mapped with Xactly (for estimation)</li>
+        </ul>
+        
+        <p>The data collected from ServiceNow for estimation by Xactly Estimator is not stored in Xactly.</p>
+        
+        <p>The estimation sent by Xactly to ServiceNow is not stored in ServiceNow. The data is only displayed in the ServiceNow UI</p>
+        
+        <p>For more information, contact :  <a href="mailto:support@xactlycorp.com">support@xactlycorp.com</a>.</p>
+    </div>
+</j:jelly>]]></html>
+        <name>Xactly Privacy Policy</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-11-13 14:10:32</sys_created_on>
+        <sys_id>5d6baa373bc5f610418ea80c95e45ab5</sys_id>
+        <sys_mod_count>3</sys_mod_count>
+        <sys_name>Xactly Privacy Policy</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ui_page_5d6baa373bc5f610418ea80c95e45ab5</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-11-17 14:15:54</sys_updated_on>
+    </sys_ui_page>
+</record_update>

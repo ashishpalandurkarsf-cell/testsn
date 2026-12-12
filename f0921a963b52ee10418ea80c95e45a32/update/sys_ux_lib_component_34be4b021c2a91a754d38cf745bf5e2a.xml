@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ux_lib_component">
+    <sys_ux_lib_component action="INSERT_OR_UPDATE">
+        <default_children/>
+        <default_layout/>
+        <deprecated>false</deprecated>
+        <inner_components/>
+        <overrides/>
+        <required_sys_props/>
+        <required_translation_keys>[]</required_translation_keys>
+        <required_user_prefs/>
+        <source_script/>
+        <source_script_name>xarp-incent-estimator-ux</source_script_name>
+        <suspend_on_view_change>false</suspend_on_view_change>
+        <sys_class_name>sys_ux_lib_component</sys_class_name>
+        <sys_created_by>ashish.pal</sys_created_by>
+        <sys_created_on>2026-06-01 11:00:38</sys_created_on>
+        <sys_id>34be4b021c2a91a754d38cf745bf5e2a</sys_id>
+        <sys_mod_count>61</sys_mod_count>
+        <sys_name>xarp-incent-estimator-ux</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ux_lib_component_34be4b021c2a91a754d38cf745bf5e2a</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-06-09 11:32:48</sys_updated_on>
+        <tag>xarp-incent-estimator-ux</tag>
+    </sys_ux_lib_component>
+</record_update>

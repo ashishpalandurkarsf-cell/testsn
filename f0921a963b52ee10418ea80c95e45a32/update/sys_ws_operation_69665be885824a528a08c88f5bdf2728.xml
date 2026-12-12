@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>cf9d01d3e73003009d6247e603f6a990</enforce_acl>
+        <http_method>POST</http_method>
+        <name>save</name>
+        <operation_script><![CDATA[/**
+ * POST /api/x_xarp_xactly_es_0/xactly_mapping/save
+ *
+ * Body: { "map_name": "OppMap", "object_name": "sn_opty_mgmt_core_opportunity",
+ *         "rows": [ { "xactly_field_name": "amount", "field_name": "amount" } ] }
+ *
+ * Thin resource: role gate, parse body, delegate to the Script Include.
+ */
+;(function process(/*RESTAPIRequest*/ request, /*RESTAPIResponse*/ response) {
+    function readBody(req) {
+        try {
+            if (req.body && req.body.data) {
+                return req.body.data
+            }
+        } catch (dataError) {
+            gs.warn('[xactly_mapping/save] request.body.data unavailable: ' + dataError)
+        }
+        try {
+            var raw = req.body ? req.body.dataString : ''
+            if (raw) {
+                return JSON.parse(raw)
+            }
+        } catch (parseError) {
+            gs.error('[xactly_mapping/save] body parse failed: ' + parseError)
+        }
+        return null
+    }
+
+    if (!gs.hasRole('x_xarp_xactly_es_0.admin')) {
+        response.setStatus(403)
+        response.setBody({
+            ok: false,
+            message: 'The x_xarp_xactly_es_0.admin role is required to save Xactly field mappings.',
+        })
+        return
+    }
+
+    var payload = readBody(request)
+    if (!payload) {
+        response.setStatus(400)
+        response.setBody({ ok: false, message: 'A JSON body with map_name, object_name and rows is required.' })
+        return
+    }
+
+    try {
+        var service = new x_xarp_xactly_es_0.XactlyEstimatorMappingService()
+        var result = service.saveMappings(payload.map_name, payload.object_name, payload.rows || [])
+        response.setStatus(result.ok ? 200 : 400)
+        response.setBody(result)
+    } catch (e) {
+        gs.error('[xactly_mapping/save] ' + e)
+        response.setStatus(500)
+        response.setBody({ ok: false, message: 'Save failed: ' + e })
+    }
+})(request, response)
+]]></operation_script>
+        <operation_uri>/api/x_xarp_xactly_es_0/xactly_mapping/save</operation_uri>
+        <produces>application/json</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/save</relative_path>
+        <request_example>{"map_name":"OppMap","object_name":"sn_opty_mgmt_core_opportunity","rows":[{"xactly_field_name":"incentiveDate","field_name":"estimated_closed_date"}]}</request_example>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description>Inserts newly mapped rows, updates changed rows and deletes cleared rows for one</short_description>
+        <support_trailing_slash>false</support_trailing_slash>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2026-11-17 07:22:17</sys_created_on>
+        <sys_id>69665be885824a528a08c88f5bdf2728</sys_id>
+        <sys_mod_count>0</sys_mod_count>
+        <sys_name>save</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ws_operation_69665be885824a528a08c88f5bdf2728</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2026-11-17 07:22:17</sys_updated_on>
+        <web_service_definition display_value="Xactly Estimator Mapping API">f9518f62e3f149a88e87c0b65582c233</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>

@@ -1,0 +1,174 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ui_page">
+    <sys_ui_page action="INSERT_OR_UPDATE">
+        <category>general</category>
+        <client_script/>
+        <description/>
+        <direct>false</direct>
+        <endpoint>x_xarp_xactly_es_0_XactlySupport.do</endpoint>
+        <html><![CDATA[<?xml version="1.0" encoding="utf-8" ?>
+<j:jelly trim="false" xmlns:j="jelly:core" xmlns:g="glide" xmlns:j2="null" xmlns:g2="null">
+<style>
+        /* BASE STYLES */
+        .xactly-support-container {
+            background-color: #12202b; 
+            padding: 20px;
+            min-height: 80vh; 
+        }
+
+        .support-header {
+            display: flex;
+            justify-content: flex-start; 
+            align-items: center; 
+            margin-bottom: 30px;
+        }
+
+        /* TEXT COLOR: Default body text (p, ul, li) is white */
+        .xactly-support-container, 
+        .xactly-support-container p,
+        .xactly-support-container ul,
+        .xactly-support-container li,
+        .xactly-support-container h2 {
+            color: #FFFFFF !important;
+        }
+
+        /* LINK/BUTTON COLOR: Orange */
+        .xactly-support-container a {
+            color: #FFA500 !important;
+            text-decoration: none;
+        }
+
+        .xactly-support-container button {
+            background-color: #FFA500; 
+            color: #1A2530; 
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-weight: bold;
+            border-radius: 5px;
+            margin-top: 20px;
+        }
+
+        /* NEW/FIXED STYLES for the Support Table */
+        .support-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        
+        /* Table Headers (Orange, Bold) */
+        .support-table th {
+            text-align: left;
+            padding: 8px 12px;
+            color: #FFA500 !important; 
+            border-bottom: 2px solid #FFA500;
+            font-size: 1.1em;
+            font-weight: bold; /* Ensure headers are bold */
+            background-color: #1A2530 !important; /* Ensure BG is dark */
+        }
+        
+        /* Table Data Cells (Body Text White, BG Dark) */
+        .support-table td {
+            padding: 8px 12px;
+            color: #FFFFFF !important; 
+            background-color: #1A2530 !important; /* Match page background */
+            border-bottom: 1px solid #334050; /* Subtle divider */
+        }
+        
+        /* Apply orange color to the specific column (Toll-Free Number) */
+        .contact-number {
+            color: #FFA500 !important;
+            font-weight: bold;
+        }
+    </style>
+
+    <div class="xactly-support-container">
+        
+        <div class="support-header">
+            <img src="x_xarp_xactly_es_0.XactlyImage.png" alt="Xactly Logo" style="width: 150px; height: auto; margin-right: 20px;"/>
+            <h1 style="color: #FFA500 !important; font-size: 2em;">Need Help?</h1>
+        </div>
+
+        <hr style="border-top: 1px solid #FFFFFF;"/>
+
+        <h2>Welcome to the Xactly Support Portal</h2>
+        <p>If you encounter an issue or have a question, please follow these steps to raise a case or find information:</p>
+        
+        <ul>
+            <li>Check our Global Customer Support Policy: <a href="https://www.xactlycorp.com/current-customer-support-policy">Click here for our global support policy.</a></li>
+            <li>Email Support: <a href="mailto:support@xactlycorp.com">support@xactlycorp.com</a></li>
+			<li>To raise a support case in Xactly Community: <a href="https://community.xactlycorp.com/current-customer-support-policy">Click here raise case in Xactly Community.</a></li>
+            <li>Call Support (Toll-Free):** See the global list below.</li>
+			
+        </ul>
+
+        <table class="support-table">
+            <thead>
+                <tr>
+                    <th>Country Name</th>
+                    <th>Country Code</th>
+                    <th>Toll-Free Number</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>United States</td>
+                    <td>1</td>
+                    <td class="contact-number">888-275-9228</td>
+                </tr>
+                <tr>
+                    <td>Germany</td>
+                    <td>49</td>
+                    <td class="contact-number">0800-180-0080</td>
+                </tr>
+                <tr>
+                    <td>United Kingdom</td>
+                    <td>44</td>
+                    <td class="contact-number">0808-234-1961</td>
+                </tr>
+                <tr>
+                    <td>Belgium</td>
+                    <td>32</td>
+                    <td class="contact-number">0800-76527</td>
+                </tr>
+                <tr>
+                    <td>Netherlands</td>
+                    <td>31</td>
+                    <td class="contact-number">080-022-8732</td>
+                </tr>
+                <tr>
+                    <td>Switzerland</td>
+                    <td>41</td>
+                    <td class="contact-number">0800-837-624</td>
+                </tr>
+                <tr>
+                    <td>New Zealand</td>
+                    <td>64</td>
+                    <td class="contact-number">0800-441-958</td>
+                </tr>
+                <tr>
+                    <td>Australia</td>
+                    <td>61</td>
+                    <td class="contact-number">1800-895-082</td>
+                </tr>
+            </tbody>
+        </table>
+
+       
+    </div>
+</j:jelly>]]></html>
+        <name>XactlySupport</name>
+        <processing_script/>
+        <sys_class_name>sys_ui_page</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-11-24 08:17:56</sys_created_on>
+        <sys_id>992482973bd53a50418ea80c95e45a44</sys_id>
+        <sys_mod_count>5</sys_mod_count>
+        <sys_name>XactlySupport</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ui_page_992482973bd53a50418ea80c95e45a44</sys_update_name>
+        <sys_updated_by>admin</sys_updated_by>
+        <sys_updated_on>2025-11-24 09:53:05</sys_updated_on>
+    </sys_ui_page>
+</record_update>

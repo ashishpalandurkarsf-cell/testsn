@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ux_macroponent">
+    <sys_ux_macroponent action="INSERT_OR_UPDATE">
+        <associated_types>d8899a0473000010f7353c78caf6a750,c1251a89db4c1010793ddf6b5e96199c</associated_types>
+        <bundles/>
+        <category>primitives</category>
+        <component_dependencies/>
+        <composition>[]</composition>
+        <da_relay_models/>
+        <data/>
+        <description/>
+        <disable_auto_reflow>false</disable_auto_reflow>
+        <dispatched_events/>
+        <ext_controller_dep/>
+        <extends/>
+        <extension_point/>
+        <form_factors>{}</form_factors>
+        <handled_events/>
+        <interactions/>
+        <interfaces/>
+        <internal_event_mappings/>
+        <keyboard_shortcuts>{}</keyboard_shortcuts>
+        <layout>{}</layout>
+        <macroponent_dependencies/>
+        <name>Incentive Earnings Estimator</name>
+        <output_prop_mapping/>
+        <props>[
+    {
+        "defaultValue": "",
+        "label": "table",
+        "name": "table",
+        "valueType": "string"
+    },
+    {
+        "defaultValue": "",
+        "label": "sysId",
+        "name": "sysId",
+        "typeMetadata": {
+            "table": "@table"
+        },
+        "valueType": "string"
+    }
+]</props>
+        <required_sys_props/>
+        <required_translations>[ ]</required_translations>
+        <root_component display_value="xarp-incent-estimator-ux">34be4b021c2a91a754d38cf745bf5e2a</root_component>
+        <root_component_config>{"table":"@context/table","sysId":"@context/sysId"}</root_component_config>
+        <root_component_definition>{"availableSlots":[]}</root_component_definition>
+        <schema_version>1.0.0</schema_version>
+        <state_persistence_config/>
+        <state_properties/>
+        <style_config>{}</style_config>
+        <sys_class_name>sys_ux_macroponent</sys_class_name>
+        <sys_created_by>ashish.pal</sys_created_by>
+        <sys_created_on>2026-06-01 11:00:42</sys_created_on>
+        <sys_id>fc1ccc5c047d41efb559dff74d41b332</sys_id>
+        <sys_mod_count>61</sys_mod_count>
+        <sys_name>Incentive Earnings Estimator</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ux_macroponent_fc1ccc5c047d41efb559dff74d41b332</sys_update_name>
+        <sys_updated_by>ashish.pal</sys_updated_by>
+        <sys_updated_on>2026-06-09 11:32:51</sys_updated_on>
+    </sys_ux_macroponent>
+    <sys_translated_text action="delete_multiple" query="documentkey=fc1ccc5c047d41efb559dff74d41b332"/>
+</record_update>

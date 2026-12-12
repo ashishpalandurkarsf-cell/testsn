@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?><database>
+    <element db_object_id="350eb1253b36ae50418ea80c95e45aef" label="Xactly Estimator Mapping" max_length="40" name="x_xarp_xactly_es_0_xactly_estimator_mapping" text_index="true" type="collection">
+        <element choice="1" dependent="object_name" dependent_on_field="object_name" label="ServiceNow Field Name" max_length="255" name="field_name" type="field_name" use_dependent_field="true">
+            <choice/>
+        </element>
+        <element display="true" label="Map Name" mandatory="true" max_length="25" name="map_name" type="string"/>
+        <element choice="2" label="Xactly Field Name" mandatory="true" max_length="255" name="xactly_field_name" type="string">
+            <choice>
+                <element inactive_on_update="false" label="Incentive Date" sequence="0" value="incentiveDate"/>
+                <element inactive_on_update="false" label="Order Type" sequence="2" value="orderType"/>
+                <element inactive_on_update="false" label="Currency" sequence="3" value="amountUnitType"/>
+                <element inactive_on_update="false" label="Amount" sequence="1" value="amount"/>
+            </choice>
+        </element>
+        <element default="sn_opty_mgmt_core_opportunity" label="Object Name" mandatory="true" max_length="255" name="object_name" type="table_name"/>
+    </element>
+</database>

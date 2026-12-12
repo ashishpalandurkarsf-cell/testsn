@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="UTF-8"?><record_update table="sys_ws_operation">
+    <sys_ws_operation action="INSERT_OR_UPDATE">
+        <active>true</active>
+        <consumes>application/json,application/xml,text/xml</consumes>
+        <consumes_customized>false</consumes_customized>
+        <default_operation_uri/>
+        <enforce_acl>174412802bebee10d67ffaabf291bf00</enforce_acl>
+        <http_method>GET</http_method>
+        <name>callback</name>
+        <operation_script><![CDATA[(function process(/*RESTAPIRequest*/ request, /*RESTAPIResponse*/ response) {
+
+    // Get the authorization code from the query parameters
+	var logSource = 'Auth Callback';
+    var appRegistryName = 'XactlyIntegration'; 
+    var authorizationCode = request.queryParams.code;
+ 
+    /**
+     * Helper function to retrieve client ID and client Secret from the Application Registry (oauth_entity table).
+     * @param {string} name - The name of the Application Registry record.
+     * @param {string} logSource - The log source for error messages.
+     * @returns {Object|null} An object { id, secret } or null if not found.
+     */
+    function _getClientCredentials(name, logSource) {
+        var grApp = new GlideRecordSecure('oauth_entity');
+        grApp.addQuery('name', name);
+        grApp.query();
+
+        if (grApp.next()) {
+            var decryptedSecret = '';
+            try {
+                // CORRECT WAY (Non-Deprecated): Use sn_auth.OAuthUtil.decrypt for secure field decryption.
+                decryptedSecret = grApp.client_secret.getDecryptedValue();
+            } catch (e) {
+                // Fallback for older instances or if sn_auth is not available in the context
+                gs.error('Xactly: Unable to decrypt client secret', logSource);
+                //var encryptor = new GlideEncrypter();
+                //decryptedSecret = encryptor.decrypt(grApp.client_secret.toString());
+            }
+            
+            return {
+                id: grApp.client_id.toString(),
+                secret: decryptedSecret,
+                // NEW: Dynamically retrieve the token URL
+                tokenUrl: grApp.token_url.toString() 
+            };
+        } else {
+            gs.error('Xactly:FATAL: Application Registry record not found for dynamic credential retrieval: ' + name, logSource);
+            return null;
+        }
+    }
+//check for authorization code
+    if (!authorizationCode) {
+        response.setStatus(400);
+        //response.setContentType('application/json');
+        response.setBody(JSON.stringify({ error: 'invalid_request', error_description: 'Authorization code is missing' }));
+        gs.error('Xactly:FATAL: error retrieving auth code ' +  logSource);
+        return;
+    }
+    
+
+ 
+
+    var credentials = _getClientCredentials(appRegistryName, logSource);
+    
+    if (!credentials) {
+        response.setStatus(500);
+        //response.setContentType('text/html');
+        response.setBody({ message: "Xactly:cannot retrieve credentials from application registry" });
+        gs.error('Xactly:FATAL: Application Registry record cannot be retrieved ' + appRegistryName, logSource);
+        return;
+    }
+    
+    var clientId = credentials.id;
+    var clientSecret = credentials.secret;
+    var tokenEndpoint = credentials.tokenUrl; // Dynamically retrieved
+	var api = 'estimator'; 
+
+    if (!tokenEndpoint) { // Check that the URL was actually retrieved
+        response.setStatus(500);
+        //response.setContentType('text/html');
+        response.setBody({ message: "Xactly:cannot retrieve token url" });
+        gs.error('Xactly:FATAL: Token URL (token_url) missing in Application Registry record: ' + appRegistryName, logSource);
+        return;
+    }
+
+
+   
+
+    var requestBody = {
+		grant_type: 'authorization_code',
+        code: authorizationCode,
+        client_id: clientId,
+        client_secret: clientSecret,
+        api: api
+    };
+   
+    try {
+        // Make the POST request to get the token
+        var r = new sn_ws.RESTMessageV2();
+        r.setEndpoint(tokenEndpoint);
+        r.setHttpMethod('POST');
+        r.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded'); 
+       	var formBody = [];
+		for (var key in requestBody) {
+			formBody.push(encodeURIComponent(key) + '=' + encodeURIComponent(requestBody[key]));
+		}
+		formBody = formBody.join('&');
+		
+		r.setRequestBody(formBody);
+	   
+
+        var tokenResponse = r.execute();
+        var httpStatus = tokenResponse.getStatusCode();
+
+        if (httpStatus == 200) {
+            var responseBody = tokenResponse.getBody();
+            var parsedResponse = JSON.parse(responseBody);
+            var accessToken = parsedResponse.access_token;
+            var refreshToken = parsedResponse.refresh_token; // If your API provides one
+            
+            var tokenRecord = new GlideRecordSecure('x_xarp_xactly_es_0_xactly_oauth'); // Replace with your table name
+            tokenRecord.addQuery('name', 'XactlyIntegration');
+			tokenRecord.query();
+            
+			/*if (tokenRecord.next()) {
+  				tokenRecord.access_token = accessToken;
+            	tokenRecord.refresh_token = refreshToken;
+  				tokenRecord.update();
+  				
+			}*/ if (tokenRecord.next()) {
+				// Use setValue() instead of direct assignment
+				tokenRecord.access_token.setDisplayValue(accessToken);
+				tokenRecord.refresh_token.setDisplayValue(refreshToken);
+				tokenRecord.update();
+			}else {
+  			
+			}
+            
+			response.setStatus(200);
+            response.setBody({ message: "Successfully authenticated and obtained access token. You can close this page" });
+             
+
+        } else {
+            // Handle errors from the token endpoint
+            var errorResponseBody = tokenResponse.getBody();
+            var parsedError = JSON.parse(errorResponseBody);
+            gs.error("Error from token endpoint: " + errorResponseBody); // Log the error
+            response.setStatus(httpStatus);
+            response.setBody({
+                error: parsedError.error || 'token_endpoint_error',  //check if error exists
+                message: parsedError.error_description || 'Failed to obtain access token: ' + httpStatus
+            });
+        }
+    } catch (ex) {
+       
+        gs.error("Xactly: Exception during token exchange: " + ex);
+        response.setStatus(500);
+        response.setBody({ error: 'exception', message: 'An error occurred during token exchange: ' + ex });
+    }
+
+})(request, response);]]></operation_script>
+        <operation_uri>/api/x_xarp_xactly_es_0/xactly_oauth/callback</operation_uri>
+        <produces>application/json,application/xml,text/xml</produces>
+        <produces_customized>false</produces_customized>
+        <relative_path>/callback</relative_path>
+        <request_example/>
+        <requires_acl_authorization>true</requires_acl_authorization>
+        <requires_authentication>true</requires_authentication>
+        <requires_snc_internal_role>true</requires_snc_internal_role>
+        <short_description/>
+        <support_trailing_slash>false</support_trailing_slash>
+        <sys_class_name>sys_ws_operation</sys_class_name>
+        <sys_created_by>admin</sys_created_by>
+        <sys_created_on>2025-07-23 12:37:08</sys_created_on>
+        <sys_id>801a14ab2b32aa50d67ffaabf291bf87</sys_id>
+        <sys_mod_count>27</sys_mod_count>
+        <sys_name>callback</sys_name>
+        <sys_package display_value="Xactly Estimator" source="x_xarp_xactly_es_0">f0921a963b52ee10418ea80c95e45a32</sys_package>
+        <sys_policy/>
+        <sys_scope display_value="Xactly Estimator">f0921a963b52ee10418ea80c95e45a32</sys_scope>
+        <sys_update_name>sys_ws_operation_801a14ab2b32aa50d67ffaabf291bf87</sys_update_name>
+        <sys_updated_by>praveen.kumar</sys_updated_by>
+        <sys_updated_on>2026-10-30 11:31:06</sys_updated_on>
+        <web_service_definition display_value="Xactly Oauth">139914ab2b32aa50d67ffaabf291bff8</web_service_definition>
+        <web_service_version/>
+    </sys_ws_operation>
+</record_update>
